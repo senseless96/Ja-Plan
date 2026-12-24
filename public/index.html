@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ja-Plan Gästeliste</title>
+<style>
+:root{--bg:#F8F3EE;--card:#fff;--text:#2E1F2B;--muted:#6D5B69;--line:#E2D3C9;--accent:#9C432C;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1D141B;--card:#2A1E27;--text:#F5EDE8;--muted:#BBA9B5;--line:#48353F;--accent:#E79A82;--on:#1D141B}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:20px 16px 48px}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font:600 32px/1.1 Georgia,serif;margin:0}
+input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input,select{width:100%}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+</style>
+</head>
+<body>
+<main>
+<h1>Unsere Gästeliste</h1>
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:28px}
+.stat span,.hint{color:var(--muted);font-size:13px}
+#status{margin:0}
+</style>
+<div class="stats">
+<div class="stat"><b id="nA">–</b><span>nur A</span></div>
+<div class="stat"><b id="nB">–</b><span>A + B</span></div>
+<div class="stat"><b id="nC">–</b><span>alle (A–C)</span></div>
+</div>
+<p id="status" class="hint" role="status">Liste wird geladen …</p>
+<style>
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+label>*{font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .primary{flex:1}
+</style>
+<form id="f">
+<label>Name<input id="name" maxlength="80" required autocomplete="off" placeholder="z. B. Lisa"></label>
+<div class="two">
+<label>Beziehung<select id="rel"></select></label>
+<label>Priorität<select id="prio">
+<option value="A">A: muss dabei sein</option>
+<option value="B">B: sehr gern</option>
+<option value="C">C: wenn Platz ist</option>
+</select></label>
+</div>
+<label>Gehört zusammen mit<select id="group"><option value="">niemandem</option></select></label>
+<label>Gemeinsame Erinnerung (optional)<input id="memo" maxlength="300" autocomplete="off" placeholder="z. B. Autopanne in Italien"></label>
+<div class="actions">
+<button class="primary" id="save" disabled>Hinzufügen</button>
+<button type="button" id="cancel" hidden>Abbrechen</button>
+<button type="button" id="del" hidden>Löschen</button>
+</div>
+</form>
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;flex:none}
+#list{display:flex;flex-direction:column;gap:10px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.grp h2{margin:0;padding:8px 14px 0;font-size:12px;font-weight:600;color:var(--muted)}
+.guest{display:flex;align-items:center;gap:8px;width:100%;border:0;border-left:8px solid;border-radius:0;text-align:left;background:none}
+.guest .n{flex:1;overflow-wrap:anywhere}
+.guest small{color:var(--muted)}
+.pr{font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 8px}
+</style>
+<div class="legend" id="legend"></div>
+<input id="q" type="search" placeholder="Suchen" aria-label="Gäste suchen">
+<div id="list"></div>
+<p class="hint">Tippt auf einen Namen, um ihn zu ändern. Jede Person zählt einzeln, also auch Partner und Kinder.</p>
+<button type="button" id="export">Sicherung herunterladen</button>
+<label>Sicherung einspielen (JSON)<input type="file" id="import" accept=".json,application/json"></label>
+</main>
+<script>
+const REL={fam:["Familie","#C2452D"],freund:["Freunde","#2F7D5B"],arbeit:["Arbeit","#2D6CB5"],bekannt:["Bekannte","#B07D12"],sonst:["Sonstige","#7A5C99"]};
+const $=id=>document.getElementById(id);
+let db=null,guests=[],editing=null,ready=false,busy=false,armed=false;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const dot=c=>{const d=el("span","dot");d.style.background=c;return d};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+for(const [k,[n,c]] of Object.entries(REL)){$("rel").add(new Option(n,k));const s=el("span");s.append(dot(c),n);$("legend").append(s)}
+
+function groups(){const m=new Map();for(const g of guests){if(!m.has(g.group))m.set(g.group,[]);m.get(g.group).push(g)}return m}
+
+function options(want){
+  const s=$("group"),val=want??s.value;s.length=1;
+  for(const [key,all] of groups()){
+    const others=all.filter(g=>g.id!==editing);
+    if(others.length)s.add(new Option(others.map(g=>g.name).join(" & "),key));
+  }
+  s.value=val;if(s.selectedIndex<0)s.value="";
+}
+
+function render(){
+  const n=p=>guests.filter(g=>p.includes(g.prio)).length;
+  if(ready){$("nA").textContent=n("A");$("nB").textContent=n("AB");$("nC").textContent=n("ABC")}
+  const q=$("q").value.trim().toLowerCase(),list=$("list");list.textContent="";
+  for(const all of groups().values()){
+    if(q&&!all.some(g=>g.name.toLowerCase().includes(q)))continue;
+    const box=el("div","grp");
+    if(all.length>1)box.append(el("h2",null,"Gehören zusammen ("+all.length+")"));
+    for(const g of all){
+      const [rn,rc]=REL[g.rel]||REL.sonst;
+      const b=el("button","guest");b.type="button";b.style.borderLeftColor=rc;
+      const name=el("span","n",g.name);
+      b.append(name,el("small",null,rn),el("span","pr",g.prio));
+      b.onclick=()=>edit(g.id);box.append(b);
+    }
+    list.append(box);
+  }
+  if(ready&&!guests.length)list.append(el("p","hint","Noch niemand eingetragen. Wer fällt euch als Erstes ein?"));
+}
+
+function mode(){
+  $("save").textContent=editing?"Speichern":"Hinzufügen";
+  $("cancel").hidden=$("del").hidden=!editing;
+  $("save").disabled=!ready||busy;
+  armed=false;$("del").textContent="Löschen";
+}
+function reset(){editing=null;$("name").value="";$("memo").value="";mode();options("");}
+function edit(id){
+  const g=guests.find(x=>x.id===id);if(!g)return;
+  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;$("memo").value=g.memo||"";
+  mode();options(groups().get(g.group).length>1?g.group:"");
+  $("f").scrollIntoView({behavior:"smooth"});
+}
+async function write(job){
+  busy=true;mode();
+  try{await job();$("status").textContent="Gespeichert.";reset()}
+  catch(e){$("status").textContent="Das Speichern hat nicht geklappt. Eure Eingabe steht noch da.";}
+  busy=false;$("save").disabled=!ready;
+}
+$("f").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("name").value.trim();if(!name||!ready||busy)return;
+  const id=editing||uid(),old=guests.find(g=>g.id===id);
+  let group=$("group").value;
+  if(!group)group=old&&groups().get(old.group).length===1?old.group:uid();
+  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,memo:$("memo").value.trim(),at:old?old.at:Date.now()}));
+};
+$("del").onclick=()=>{
+  if(!armed){armed=true;$("del").textContent="Wirklich löschen?";return}
+  write(()=>db.doc("guests/"+editing).delete());
+};
+$("cancel").onclick=reset;
+$("q").oninput=render;
+
+function fail(){$("status").textContent="Keine Verbindung zum Server. Bitte Seite neu laden.";}
+async function api(url,method="GET",body){
+  const r=await fetch(url,{method,headers:{"X-Ja-Plan":"1","Content-Type":"application/json"},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  return r.status===204?null:r.json();
+}
+let last="";
+async function load(){
+  try{
+    const data=await api("/api/guests");
+    const json=JSON.stringify(data);
+    if(!ready||json!==last){
+      if(!ready)$("status").textContent="";
+      last=json;ready=true;$("save").disabled=busy;
+      guests=data.sort((a,b)=>a.at-b.at);options();render();
+    }
+  }catch{fail()}
+}
+db={doc:path=>({
+  set:async v=>{await api("/api/"+path,"PUT",v);await load()},
+  delete:async()=>{await api("/api/"+path,"DELETE");await load()}
+})};
+$("export").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(guests,null,2)],{type:"application/json"}));
+  a.download="ja-plan-gaeste.json";a.click();URL.revokeObjectURL(a.href);
+};
+$("import").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{const r=await api("/api/import","POST",JSON.parse(await file.text()));await load();$("status").textContent=r.imported+" Einträge importiert."}
+  catch{$("status").textContent="Import hat nicht geklappt."}
+  e.target.value="";
+};
+load();setInterval(load,5000);
+render();
+</script>
+</body>
+</html>

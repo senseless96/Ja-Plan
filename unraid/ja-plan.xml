@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>ja-plan</Name>
+  <Repository>ghcr.io/senseless96/ja-plan:latest</Repository>
+  <Network>bridge</Network>
+  <Overview>Unser Wedding Planner</Overview>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Config Name="Web-Port" Target="3000" Default="3000" Mode="tcp" Type="Port" Display="always" Required="true">3000</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/ja-plan" Mode="rw" Type="Path" Display="always" Required="true">/mnt/user/appdata/ja-plan</Config>
+  <Config Name="Benutzername" Target="APP_USER" Default="" Type="Variable" Display="always" Required="true"></Config>
+  <Config Name="Passwort (min. 10 Zeichen)" Target="APP_PASSWORD" Default="" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+</Container>

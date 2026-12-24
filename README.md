@@ -1,0 +1,32 @@
+# Ja-Plan
+
+Unser Wedding Planner. Erster Baustein: die Gästeliste.
+
+## Installation auf Unraid
+
+**Variante A: fertiges Image (Unraid-Vorlage)**
+
+1. Code auf den Branch `main` pushen. GitHub Actions baut das Image (Reiter "Actions").
+2. Unter GitHub → Packages → ja-plan die Sichtbarkeit auf "Public" stellen, falls sie privat ist.
+3. `unraid/ja-plan.xml` nach `/boot/config/plugins/dockerMan/templates-user/my-ja-plan.xml` kopieren.
+4. Docker → Add Container → Vorlage `ja-plan`, Benutzername und Passwort eintragen, Apply.
+
+**Variante B: selbst bauen (Terminal, benötigt Docker Compose)**
+
+    git clone https://github.com/senseless96/Ja-Plan.git
+    cd Ja-Plan
+    cp .env.example .env   # Benutzername und Passwort eintragen
+    docker compose up -d --build
+
+Danach: `http://<server-ip>:3000`
+
+## Zugriff von unterwegs
+
+Die Anmeldung allein verschlüsselt nichts. Nicht per Portfreigabe direkt ins Internet stellen,
+sondern Tailscale/WireGuard oder einen Reverse-Proxy mit HTTPS verwenden.
+Hinter einem Reverse-Proxy gilt die Sperre nach 20 Fehlversuchen (15 Minuten) für alle gemeinsam.
+
+## Daten
+
+Alles liegt in `/mnt/user/appdata/ja-plan/ja-plan.db`. Diesen Ordner ins Backup aufnehmen.
+Das Repository ist öffentlich: keine Gästedaten oder Passwörter einchecken.
