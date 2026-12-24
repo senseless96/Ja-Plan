@@ -53,7 +53,6 @@ label>*{font-size:16px}
 </select></label>
 </div>
 <label>Gehört zusammen mit<select id="group"><option value="">niemandem</option></select></label>
-<label>Gemeinsame Erinnerung (optional)<input id="memo" maxlength="300" autocomplete="off" placeholder="z. B. Autopanne in Italien"></label>
 <div class="actions">
 <button class="primary" id="save" disabled>Hinzufügen</button>
 <button type="button" id="cancel" hidden>Abbrechen</button>
@@ -124,10 +123,10 @@ function mode(){
   $("save").disabled=!ready||busy;
   armed=false;$("del").textContent="Löschen";
 }
-function reset(){editing=null;$("name").value="";$("memo").value="";mode();options("");}
+function reset(){editing=null;$("name").value="";mode();options("");}
 function edit(id){
   const g=guests.find(x=>x.id===id);if(!g)return;
-  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;$("memo").value=g.memo||"";
+  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;
   mode();options(groups().get(g.group).length>1?g.group:"");
   $("f").scrollIntoView({behavior:"smooth"});
 }
@@ -143,7 +142,7 @@ $("f").onsubmit=e=>{
   const id=editing||uid(),old=guests.find(g=>g.id===id);
   let group=$("group").value;
   if(!group)group=old&&groups().get(old.group).length===1?old.group:uid();
-  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,memo:$("memo").value.trim(),at:old?old.at:Date.now()}));
+  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,memo:old?.memo||"",at:old?old.at:Date.now()}));
 };
 $("del").onclick=()=>{
   if(!armed){armed=true;$("del").textContent="Wirklich löschen?";return}
