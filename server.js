@@ -7,12 +7,8 @@ const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
-const USER = process.env.APP_USER || '';
-const PASS = process.env.APP_PASSWORD || '';
-if (!USER || PASS.length < 10) {
-  console.error('Bitte APP_USER und APP_PASSWORD (mindestens 10 Zeichen) setzen.');
-  process.exit(1);
-}
+const SESSION_MS = 30 * 24 * 60 * 60_000;
+const ROLES = ['admin', 'edit', 'view'];
 
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'ja-plan.db'));
@@ -21,14 +17,52 @@ const upsert = db.prepare('INSERT INTO guests (id, data) VALUES (?, ?) ON CONFLI
 const remove = db.prepare('DELETE FROM guests WHERE id = ?');
 const all = db.prepare('SELECT id, data FROM guests');
 
-const hash = s => crypto.createHash('sha256').update(s).digest();
-const expected = hash(`${USER}:${PASS}`);
-const failures = new Map(); // IP -> { count, until }
+db.exec(`CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL, role TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL)`);
 
-function authorized(req) {
-  const [type, value] = (req.headers.authorization || '').split(' ');
-  if (type !== 'Basic' || !value) return null;
-  return crypto.timingSafeEqual(hash(Buffer.from(value, 'base64').toString()), expected);
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const scrypt = require('node:util').promisify(crypto.scrypt);
+async function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  return `${salt}:${(await scrypt(pw, salt, 64)).toString('hex')}`;
+}
+async function verify(pw, stored) {
+  const next = await hashPassword(pw, stored.split(':')[0]);
+  return crypto.timingSafeEqual(Buffer.from(next), Buffer.from(stored));
+}
+const userName = v => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 40) : '');
+const validPassword = v => typeof v === 'string' && v.length >= 10 && v.length <= 200;
+
+const findUser = db.prepare('SELECT * FROM users WHERE name = ?');
+const saveUser = db.prepare('INSERT INTO users (name, hash, role) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET hash = excluded.hash, role = excluded.role');
+const dropSessions = db.prepare('DELETE FROM sessions WHERE name = ?');
+
+// Erstes Admin-Konto aus den Umgebungsvariablen (auch zum Zurücksetzen mit APP_RESET=1)
+async function bootstrap() {
+  const empty = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (!empty && process.env.APP_RESET !== '1') return;
+  const name = userName(process.env.APP_USER);
+  const pw = process.env.APP_PASSWORD;
+  if (!name || !validPassword(pw)) {
+    console.error('Bitte APP_USER und APP_PASSWORD (mindestens 10 Zeichen) setzen.');
+    process.exit(1);
+  }
+  saveUser.run(name, await hashPassword(pw), 'admin');
+  dropSessions.run(name);
+}
+
+const failures = new Map(); // IP + Name -> { count, until }
+let dummy;
+
+const cookieToken = req => /(?:^|;\s*)japlan=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
+function currentUser(req) {
+  const token = cookieToken(req);
+  if (!token) return null;
+  return db.prepare('SELECT users.name, users.role FROM sessions JOIN users USING (name) WHERE token = ? AND expires > ?')
+    .get(sha(token), Date.now()) || null;
+}
+function cookie(req, value, maxAge) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `japlan=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
 }
 
 function send(res, status, body = '', type = 'text/plain; charset=utf-8', extra = {}) {
@@ -74,35 +108,89 @@ function readJson(req, max = 1_000_000) {
   });
 }
 
-const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+const read = f => fs.readFileSync(path.join(__dirname, 'public', f));
+const page = read('index.html');
+const loginPage = read('login.html');
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') return send(res, 200, 'ok');
 
-    const ip = req.socket.remoteAddress;
-    const f = failures.get(ip);
-    if (f && f.until > Date.now() && f.count >= 20) return send(res, 429, 'Zu viele Fehlversuche. Bitte später erneut.');
-    const ok = authorized(req);
-    if (!ok) {
-      if (ok === false) {
-        const count = f && f.until > Date.now() ? f.count + 1 : 1;
-        failures.set(ip, { count, until: Date.now() + 15 * 60_000 });
-      }
-      return send(res, 401, 'Anmeldung erforderlich', undefined, { 'WWW-Authenticate': 'Basic realm="Ja-Plan", charset="UTF-8"' });
-    }
-    failures.delete(ip);
+    const html = 'text/html; charset=utf-8';
+    const json = (status, data, extra) => send(res, status, JSON.stringify(data), 'application/json', extra);
+    // Schreibzugriffe nur von der eigenen Seite (Schutz vor Cross-Site-Anfragen)
+    if (req.method !== 'GET' && req.headers['x-ja-plan'] !== '1') return send(res, 403, 'Nicht erlaubt');
 
-    if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, 'text/html; charset=utf-8');
+    if (req.method === 'GET' && url.pathname === '/login') return send(res, 200, loginPage, html);
+    if (req.method === 'POST' && url.pathname === '/api/login') {
+      const body = await readJson(req, 2000);
+      const name = userName(body?.name);
+      const key = `${req.socket.remoteAddress} ${name}`;
+      let f = failures.get(key);
+      if (!f || f.until < Date.now()) f = { count: 0, until: Date.now() + 15 * 60_000 };
+      if (f.count >= 10) return send(res, 429, 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut.');
+      f.count++; // vor dem Prüfen zählen, damit parallele Versuche nicht durchrutschen
+      failures.set(key, f);
+      const user = findUser.get(name);
+      const ok = await verify(String(body?.password ?? '').slice(0, 200), user ? user.hash : dummy);
+      if (!user || !ok) return send(res, 401, 'Name oder Passwort ist falsch.');
+      failures.delete(key);
+      db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
+      const token = crypto.randomBytes(32).toString('hex');
+      db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(sha(token), name, Date.now() + SESSION_MS);
+      return send(res, 204, '', undefined, { 'Set-Cookie': cookie(req, token, SESSION_MS / 1000) });
+    }
+
+    const me = currentUser(req);
+    if (!me) {
+      if (url.pathname === '/') return send(res, 302, '', undefined, { Location: '/login' });
+      return send(res, 401, 'Anmeldung erforderlich');
+    }
+
+    if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, html);
+    if (req.method === 'GET' && url.pathname === '/api/me') return json(200, me);
+    if (req.method === 'POST' && url.pathname === '/api/logout') {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(sha(cookieToken(req)));
+      return send(res, 204, '', undefined, { 'Set-Cookie': cookie(req, '', 0) });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/password') {
+      const body = await readJson(req, 2000);
+      const user = findUser.get(me.name);
+      if (!(await verify(String(body?.old ?? '').slice(0, 200), user.hash))) return send(res, 400, 'Das alte Passwort ist falsch.');
+      if (!validPassword(body?.password)) return send(res, 400, 'Mindestens 10 Zeichen.');
+      saveUser.run(me.name, await hashPassword(body.password), me.role);
+      db.prepare('DELETE FROM sessions WHERE name = ? AND token != ?').run(me.name, sha(cookieToken(req)));
+      return send(res, 204);
+    }
+
+    if (url.pathname === '/api/users' || url.pathname.startsWith('/api/users/')) {
+      if (me.role !== 'admin') return send(res, 403, 'Nur für Admins');
+      if (req.method === 'GET') return json(200, db.prepare('SELECT name, role FROM users ORDER BY name').all());
+      if (req.method === 'POST') {
+        const body = await readJson(req, 2000);
+        const name = userName(body?.name);
+        if (!name || !ROLES.includes(body.role) || !validPassword(body.password)) return send(res, 400, 'Name und Passwort (mindestens 10 Zeichen) angeben.');
+        const hashed = await hashPassword(body.password);
+        if (findUser.get(name)) return send(res, 400, 'Diesen Namen gibt es schon.');
+        saveUser.run(name, hashed, body.role);
+        return send(res, 204);
+      }
+      if (req.method === 'DELETE') {
+        const name = decodeURIComponent(url.pathname.slice('/api/users/'.length));
+        if (name === me.name) return send(res, 400, 'Das eigene Konto kann nicht gelöscht werden.');
+        dropSessions.run(name);
+        db.prepare('DELETE FROM users WHERE name = ?').run(name);
+        return send(res, 204);
+      }
+    }
+
+    if (req.method !== 'GET' && me.role === 'view') return send(res, 403, 'Nur Lesezugriff');
 
     if (req.method === 'GET' && url.pathname === '/api/guests') {
       const list = all.all().map(r => ({ id: r.id, ...JSON.parse(r.data) }));
       return send(res, 200, JSON.stringify(list), 'application/json');
     }
-
-    // Schreibzugriffe nur von der eigenen Seite (Schutz vor Cross-Site-Anfragen)
-    if (req.method !== 'GET' && req.headers['x-ja-plan'] !== '1') return send(res, 403, 'Nicht erlaubt');
 
     const m = url.pathname.match(/^\/api\/guests\/([A-Za-z0-9_-]{1,40})$/);
     if (m && req.method === 'PUT') {
@@ -132,4 +220,9 @@ http.createServer(async (req, res) => {
   } catch {
     if (!res.headersSent) send(res, 400, 'Ungültige Anfrage');
   }
-}).listen(PORT, () => console.log(`Ja-Plan läuft auf Port ${PORT}`));
+});
+
+bootstrap().then(async () => {
+  dummy = await hashPassword(crypto.randomUUID());
+  server.listen(PORT, () => console.log(`Ja-Plan läuft auf Port ${PORT}`));
+});

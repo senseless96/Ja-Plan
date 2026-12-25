@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ja-Plan Anmeldung</title>
+<style>
+:root{--bg:#F8F3EE;--card:#fff;--text:#2E1F2B;--muted:#6D5B69;--line:#E2D3C9;--accent:#9C432C;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1D141B;--card:#2A1E27;--text:#F5EDE8;--muted:#BBA9B5;--line:#48353F;--accent:#E79A82;--on:#1D141B}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:20px 16px 48px}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font:600 32px/1.1 Georgia,serif;margin:0}
+input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input,select{width:100%}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+</style>
+<style>
+body{display:flex;align-items:center;min-height:100vh}
+main{width:100%;max-width:360px;text-align:center}
+h1{font-size:52px}
+form{display:flex;flex-direction:column;gap:12px;text-align:left;margin-top:8px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Ja-Plan</h1>
+<form id="f">
+<label>Benutzername<input id="name" autocomplete="username" autocapitalize="none" required></label>
+<label>Passwort<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary">Anmelden</button>
+<p id="msg" role="alert"></p>
+</form>
+</main>
+<script>
+document.getElementById("f").onsubmit=async e=>{
+  e.preventDefault();
+  const msg=document.getElementById("msg");msg.textContent="";
+  try{
+    const r=await fetch("/api/login",{method:"POST",headers:{"X-Ja-Plan":"1","Content-Type":"application/json"},body:JSON.stringify({name:document.getElementById("name").value,password:document.getElementById("password").value})});
+    if(r.ok)location.href="/";else msg.textContent=await r.text();
+  }catch{msg.textContent="Keine Verbindung zum Server."}
+};
+</script>
+</body>
+</html>

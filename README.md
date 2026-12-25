@@ -24,7 +24,13 @@ Danach: `http://<server-ip>:3000`
 
 Die Anmeldung allein verschlüsselt nichts. Nicht per Portfreigabe direkt ins Internet stellen,
 sondern Tailscale/WireGuard oder einen Reverse-Proxy mit HTTPS verwenden.
-Hinter einem Reverse-Proxy gilt die Sperre nach 20 Fehlversuchen (15 Minuten) für alle gemeinsam.
+
+## Konten
+
+`APP_USER` und `APP_PASSWORD` legen beim ersten Start das Admin-Konto an. Weitere Personen legt der Admin
+in der App unter "Personen verwalten" an (Admin, Bearbeiten, Nur ansehen). Jedes Konto sieht die gesamte Gästeliste.
+Admin-Passwort vergessen: Variable `APP_RESET=1` setzen, neu starten, danach wieder entfernen.
+Nach 10 Fehlversuchen ist ein Name pro IP-Adresse 15 Minuten gesperrt.
 
 ## Daten
 

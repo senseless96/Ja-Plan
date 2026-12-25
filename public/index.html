@@ -21,6 +21,11 @@ button:disabled{opacity:.5;cursor:default}
 <body>
 <main>
 <h1>Unsere Gästeliste</h1>
+<div class="userbar"><span id="who"></span><button type="button" id="logout">Abmelden</button></div>
+<style>.userbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+details form{border:0;padding:10px 0 0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+[hidden]{display:none!important}</style>
 <style>
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
@@ -85,6 +90,20 @@ label>*{font-size:16px}
 <p class="hint">Tippt auf einen Namen, um ihn zu ändern. Erwachsene tragt ihr einzeln ein, Kinder als Anzahl bei einer Begleitperson. Die Zahlen oben zählen sie mit.</p>
 <button type="button" id="export">Sicherung herunterladen</button>
 <label>Sicherung einspielen (JSON)<input type="file" id="import" accept=".json,application/json"></label>
+<details><summary>Mein Passwort ändern</summary>
+<form id="pw">
+<label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label>
+<label>Neues Passwort (mind. 10 Zeichen)<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+<button>Passwort ändern</button><p class="hint" role="status"></p>
+</form></details>
+<details id="admin" hidden><summary>Personen verwalten</summary>
+<div id="users"></div>
+<form id="add">
+<label>Benutzername<input name="name" maxlength="40" autocapitalize="none" autocomplete="off" required></label>
+<label>Startpasswort (mind. 10 Zeichen)<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+<label>Rechte<select name="role"><option value="edit">Bearbeiten</option><option value="view">Nur ansehen</option><option value="admin">Admin</option></select></label>
+<button>Person anlegen</button><p class="hint" role="status"></p>
+</form></details>
 </main>
 <script>
 const REL={fam:["Familie","#C2452D"],freund:["Freunde","#2F7D5B"],arbeit:["Arbeit","#2D6CB5"],bekannt:["Bekannte","#B07D12"],sonst:["Sonstige","#7A5C99"]};
@@ -166,9 +185,40 @@ $("q").oninput=render;
 function fail(){$("status").textContent="Keine Verbindung zum Server. Bitte Seite neu laden.";}
 async function api(url,method="GET",body){
   const r=await fetch(url,{method,headers:{"X-Ja-Plan":"1","Content-Type":"application/json"},body:body&&JSON.stringify(body)});
-  if(!r.ok)throw new Error(r.status);
+  if(r.status===401){location.href="/login";throw new Error("401")}
+  if(!r.ok)throw new Error(await r.text());
   return r.status===204?null:r.json();
 }
+const ROLE={admin:"Admin",edit:"Bearbeiten",view:"Nur ansehen"};
+async function loadUsers(){
+  const box=$("users");box.textContent="";
+  for(const u of await api("/api/users")){
+    const row=el("div","row");row.append(el("span",null,u.name+" ("+ROLE[u.role]+")"));
+    if(u.name!==me.name){
+      const b=el("button",null,"Entfernen");b.type="button";
+      b.onclick=async()=>{if(b.textContent==="Entfernen"){b.textContent="Wirklich entfernen?";return}await api("/api/users/"+encodeURIComponent(u.name),"DELETE");await loadUsers()};
+      row.append(b);
+    }
+    box.append(row);
+  }
+}
+let me={};
+async function account(){
+  me=await api("/api/me");
+  $("who").textContent="Angemeldet als "+me.name;
+  if(me.role==="view")$("f").hidden=$("import").parentElement.hidden=true;
+  if(me.role==="admin"){$("admin").hidden=false;await loadUsers()}
+}
+$("logout").onclick=async()=>{await api("/api/logout","POST");location.href="/login"};
+for(const [id,url,done,after] of [["pw","/api/password","Passwort geändert."],["add","/api/users","Person angelegt.",loadUsers]]){
+  $(id).onsubmit=async e=>{
+    e.preventDefault();
+    const f=e.target,msg=f.querySelector("p");
+    try{await api(url,"POST",Object.fromEntries(new FormData(f)));f.reset();msg.textContent=done;await after?.()}
+    catch(err){msg.textContent=err.message}
+  };
+}
+account();
 let last="";
 async function load(){
   try{
