@@ -121,7 +121,7 @@ const COLLS=["guests","tasks","costs","vendors","tables","rules","timeline","ide
 const data=Object.fromEntries(COLLS.map(c=>[c,[]]));
 const loaded=new Set();
 let meId="",people={};
-let db=null,error="",tab="start",sub={plan:"tasks",tag:"seats"},filter="",prio="",editing=null;
+let db=null,error="",tab="start",sub={plan:"tasks",tag:"seats"},filter="",prio="",author=null,editing=null;
 const $=id=>document.getElementById(id);
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -301,11 +301,14 @@ const VIEWS={
   ];
  },
  guests(){
+  // Filter nach eintragender Person; null = alle, "" = unbekannt
+  const authors=[...new Set(data.guests.map(g=>g.by||""))].sort((a,b)=>(a==="")-(b==="")||authorName(a).localeCompare(authorName(b),"de"));
+  if(author!==null&&!authors.includes(author))author=null;
   const n=p=>count(data.guests.filter(g=>g.prio===p)),total=count(data.guests);
   const list=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
   const fill=()=>{list.textContent="";const q=filter.toLowerCase(),order=Object.keys(REL);
    const relOf=g=>REL[g.rel]?g.rel:"sonst";
-   const shown=data.guests.filter(g=>(!q||g.name.toLowerCase().includes(q))&&(!prio||g.prio===prio))
+   const shown=data.guests.filter(g=>(!q||g.name.toLowerCase().includes(q))&&(!prio||g.prio===prio)&&(author===null||(g.by||"")===author))
      .sort((a,b)=>order.indexOf(relOf(a))-order.indexOf(relOf(b))||a.prio.localeCompare(b.prio)||byName(a,b));
    for(const rel of order){
     const part=shown.filter(g=>relOf(g)===rel);if(!part.length)continue;
@@ -316,6 +319,7 @@ const VIEWS={
       return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
      })));
    }
+   if((author!==null||prio)&&shown.length)list.prepend(h("p",{class:"hint"},count(shown)+(count(shown)===1?" Person":" Personen")+" in dieser Auswahl, inklusive Kinder"));
    if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
   };
   fill();
@@ -325,6 +329,7 @@ const VIEWS={
      h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Kinder")),
    h("input",{id:"q",type:"search",placeholder:"Name suchen","aria-label":"Gäste suchen",value:filter,oninput:e=>{filter=e.target.value;fill()}}),
    seg([["","Alle"],["A","A"],["B","B"],["C","C"]],prio,k=>prio=k),
+   authors.some(Boolean)&&h("div",{class:"wrap",role:"group","aria-label":"Eingetragen von"},[[null,"Von allen"],...authors.map(id=>[id,id?"Von "+(authorName(id)||"jemandem"):"Unbekannt"])].map(([id,t])=>h("button",{class:"chip","aria-pressed":String(author===id),onclick:()=>{author=id;render()}},t))),
    h("p",{class:"hint"},"Der Kreis zeigt, wer den Gast eingetragen hat."),
    list];
  },
