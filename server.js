@@ -162,6 +162,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/') return send(res, 200, page, html);
     if (req.method === 'GET' && url.pathname === '/api/me') return json(200, me);
+    if (req.method === 'GET' && url.pathname === '/api/names') return json(200, db.prepare('SELECT name FROM users ORDER BY name').all().map(u => u.name));
     if (req.method === 'POST' && url.pathname === '/api/logout') {
       db.prepare('DELETE FROM sessions WHERE token = ?').run(sha(cookieToken(req)));
       return send(res, 204, '', undefined, { 'Set-Cookie': cookie(req, '', 0) });
@@ -210,6 +211,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'PUT') {
         const item = clean(m[1], await readJson(req));
         if (!item) return send(res, 400, 'Ungültiger Eintrag');
+        // Neue Gäste bekommen den angemeldeten Namen, falls keiner angegeben ist
+        if (m[1] === 'guests' && !item.by && !db.prepare('SELECT 1 FROM docs WHERE coll = ? AND id = ?').get(m[1], m[2])) item.by = me.name;
         upsert.run(m[1], m[2], JSON.stringify(item));
         return send(res, 204);
       }

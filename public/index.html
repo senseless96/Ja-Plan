@@ -104,6 +104,9 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 .people label+label{border-top:1px solid var(--line)}
 .people label[hidden]{display:none}
 .people input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--accent)}
+.category{display:flex;align-items:center;gap:8px;padding:10px 4px 0}
+.category i{width:12px;height:12px;border-radius:50%}
+.category small{margin-left:auto;font-family:Figtree,system-ui,sans-serif;font-weight:500}
 </style>
 </head>
 <body>
@@ -117,6 +120,7 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 const COLLS=["guests","tasks","costs","vendors","tables","rules","timeline","ideas","settings"];
 const data=Object.fromEntries(COLLS.map(c=>[c,[]]));
 const loaded=new Set();
+let meId="",people={};
 let db=null,error="",tab="start",sub={plan:"tasks",tag:"seats"},filter="",prio="",editing=null;
 const $=id=>document.getElementById(id);
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
@@ -140,7 +144,7 @@ function toast(t){error=t;render();scrollTo(0,0)}
 
 /* ---------- Formular-Dialog ---------- */
 const FIELDS={
- guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["kids","Kinder als Begleitung (Anzahl)","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
+ guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["kids","Kinder als Begleitung (Anzahl)","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
  vendors:[["name","Name"],["cat","Kategorie",["Location","Catering","Fotografie","Musik","Floristik","Kleidung","Sonstiges"].map(x=>[x,x])],["status","Status",[["idee","Idee"],["angefragt","Angefragt"],["angebot","Angebot liegt vor"],["gebucht","Gebucht"]]],["amount","Preis (€)","number"],["paid","Anzahlung bezahlt (€)","number"],["due","Nächste Zahlung am","date"],["note","Kontakt und Notizen","area"]],
@@ -151,7 +155,7 @@ const FIELDS={
  settings:[["date","Hochzeitstermin","date"],["budget","Gesamtbudget (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"]]
 };
 const TITLE={guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
-const MORE=["food","greet","gift","thanked"];
+const MORE=["food","greet","gift","thanked","by"];
 const byName=(a,b)=>a.name.localeCompare(b.name,"de",{sensitivity:"base"});
 function picker(label,selfId){
   const others=data.guests.filter(g=>g.id!==selfId).sort(byName),chosen=new Set();
@@ -176,6 +180,8 @@ function picker(label,selfId){
     get value(){return [...chosen].join(",")},
     set value(v){chosen.clear();for(const id of String(v).split(","))if(boxes.has(id))chosen.add(id);sync()}};
 }
+const authorName=id=>people[id]||"";
+const initials=name=>{const w=name.split(/[\s._-]+/).filter(Boolean);return (w.length>1?w[0][0]+w[1][0]:name.slice(0,2)).toUpperCase()};
 function control(k,label,type,opts){
   if(k==="kids"){
     let n=0;const out=h("output",null,"0"),set=v=>{n=Math.max(0,Math.min(15,Number(v)||0));out.textContent=n};
@@ -200,14 +206,16 @@ function edit(coll,obj={},draft){
   for(const [k,label,type] of FIELDS[coll]){
     let opts=Array.isArray(type)?type:null;
     if(type==="guest")opts=data.guests.map(g=>[g.id,g.name]).sort((a,b)=>a[1].localeCompare(b[1]));
+    if(type==="author")opts=[["","unbekannt"],...[...new Set([...Object.keys(people),obj.by].filter(Boolean))].map(id=>[id,authorName(id)||"jemand"])];
     const c=type==="group"?picker(label,obj.id):control(k,label,type,opts);
     let val=draft?draft[k]:obj[k];
     if(k==="group"&&!draft)val=mates.join(",");
+    if(k==="by"&&!draft&&!data.guests.some(x=>x.id===obj.id))val=meId;
     if(k==="thanked"&&!draft)val=val?"1":"";
     if(val!=null&&val!=="")c.value=val;
     inputs[k]=c;(coll==="guests"&&MORE.includes(k)?more:form).append(c.box);
   }
-  if(coll==="guests"){more.open=MORE.some(k=>inputs[k].value);form.append(more)}
+  if(coll==="guests"){more.open=MORE.some(k=>k!=="by"&&inputs[k].value);form.append(more)}
   const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);flash("Gelöscht")}},"Löschen");
   form.append(h("div",{class:"sheetbar"},del,h("button",{type:"button",class:"btn",onclick:close},"Abbrechen"),h("button",{class:"btn primary grow"},"Speichern")));
   form.onsubmit=async e=>{
@@ -242,7 +250,7 @@ const item=(coll,o,title,info,right,left)=>h("button",{class:"line",onclick:()=>
 const seg=(list,cur,set)=>h("div",{class:"seg"},list.map(([k,t])=>h("button",{"aria-pressed":String(k===cur),onclick:()=>{set(k);render()}},t)));
 const empty=(t,label,fn)=>h("div",{class:"surface pad"},h("p",null,t),label&&h("button",{class:"btn",style:"align-self:flex-start",onclick:fn},label));
 const head=(t,label,fn)=>h("div",{class:"head"},h("h2",null,t),label&&h("button",{class:"link",onclick:fn},label));
-const avatar=g=>h("span",{class:"avatar","aria-hidden":"true",style:"background:"+(REL[g.rel]||REL.sonst)[1]},g.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase());
+const avatar=g=>{const n=authorName(g.by);return h("span",{class:"avatar",title:n?"Eingetragen von "+n:"Unbekannt, wer das eingetragen hat","aria-label":n?"eingetragen von "+n:"Eintrag von unbekannt",style:"background:"+(REL[g.rel]||REL.sonst)[1]},n?initials(n):"?")};
 const bar=(value,max)=>h("div",{class:"bar"},h("i",{style:"width:"+(max?Math.min(100,value/max*100):0)+"%"}));
 const go=(t,k,v)=>{tab=t;if(k)sub[k]=v;render();scrollTo(0,0)};
 
@@ -295,15 +303,18 @@ const VIEWS={
  guests(){
   const n=p=>count(data.guests.filter(g=>g.prio===p)),total=count(data.guests);
   const list=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
-  const fill=()=>{list.textContent="";const q=filter.toLowerCase();
-   let letter="";
-   const groups=new Map();for(const g of [...data.guests].sort(byName)){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g)}
-   for(const all of groups.values()){
-    if(q&&!all.some(g=>g.name.toLowerCase().includes(q)))continue;
-    if(prio&&!all.some(g=>g.prio===prio))continue;
-    const first=all[0].name.trim().charAt(0).toLocaleUpperCase("de").normalize("NFD")[0];
-    if(first!==letter){letter=first;list.append(h("h2",{class:"letter"},first))}
-    list.append(surface(all.length>1&&h("div",{class:"together"},"Gehören zusammen"),all.map(g=>item("guests",g,g.name,[(REL[g.rel]||REL.sonst)[0],g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(", "),g.prio,avatar(g)))));
+  const fill=()=>{list.textContent="";const q=filter.toLowerCase(),order=Object.keys(REL);
+   const relOf=g=>REL[g.rel]?g.rel:"sonst";
+   const shown=data.guests.filter(g=>(!q||g.name.toLowerCase().includes(q))&&(!prio||g.prio===prio))
+     .sort((a,b)=>order.indexOf(relOf(a))-order.indexOf(relOf(b))||a.prio.localeCompare(b.prio)||byName(a,b));
+   for(const rel of order){
+    const part=shown.filter(g=>relOf(g)===rel);if(!part.length)continue;
+    const [title,color]=REL[rel];
+    list.append(h("h2",{class:"category"},h("i",{style:"background:"+color}),title,h("small",null,count(part)+(count(part)===1?" Person":" Personen"))),
+     surface(part.map(g=>{
+      const mates=data.guests.filter(x=>x.id!==g.id&&x.group===g.group).sort(byName).map(x=>x.name);
+      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
+     })));
    }
    if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
   };
@@ -314,7 +325,7 @@ const VIEWS={
      h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Kinder")),
    h("input",{id:"q",type:"search",placeholder:"Name suchen","aria-label":"Gäste suchen",value:filter,oninput:e=>{filter=e.target.value;fill()}}),
    seg([["","Alle"],["A","A"],["B","B"],["C","C"]],prio,k=>prio=k),
-   h("div",{class:"legend"},Object.values(REL).map(([t,c])=>h("span",null,h("i",{style:"background:"+c}),t))),
+   h("p",{class:"hint"},"Der Kreis zeigt, wer den Gast eingetragen hat."),
    list];
  },
  plan(){
@@ -470,7 +481,9 @@ async function openAccount(){
   try{account=await api("/api/me")}catch{error="Keine Verbindung zum Server.";render();return}
   document.body.classList.toggle("view",account.role==="view");
   $("account").onclick=openAccount;
-  await load();setInterval(load,5000);
+  meId=account.name;
+  const names=async()=>{try{people=Object.fromEntries((await api("/api/names")).map(n=>[n,n]));render()}catch{}};
+  await names();await load();setInterval(load,5000);setInterval(names,60000);
 })();
 render();
 </script>
