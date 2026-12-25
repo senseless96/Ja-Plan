@@ -5,24 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ja-Plan Anmeldung</title>
 <style>
-:root{--bg:#F8F3EE;--card:#fff;--text:#2E1F2B;--muted:#6D5B69;--line:#E2D3C9;--accent:#9C432C;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#1D141B;--card:#2A1E27;--text:#F5EDE8;--muted:#BBA9B5;--line:#48353F;--accent:#E79A82;--on:#1D141B}}
+@font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(/fonts/figtree-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:500;font-display:swap;src:url(/fonts/figtree-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:600;font-display:swap;src:url(/fonts/figtree-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:600;font-display:swap;src:url(/fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:700;font-display:swap;src:url(/fonts/bricolage-grotesque-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#F5F7F5;--surface:#fff;--ink:#14241F;--line:#E3E9E6;--accent:#C2255C;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1715;--surface:#182320;--ink:#EDF4F1;--line:#2A3935;--accent:#FF8FB3;--on:#2A0713}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:20px 16px 48px}
-main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-h1{font:600 32px/1.1 Georgia,serif;margin:0}
-input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
-input,select{width:100%}
-button{cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
-button:disabled{opacity:.5;cursor:default}
-</style>
-<style>
-body{display:flex;align-items:center;min-height:100vh}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
 main{width:100%;max-width:360px;text-align:center}
-h1{font-size:52px}
-form{display:flex;flex-direction:column;gap:12px;text-align:left;margin-top:8px}
-label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+h1{font:700 52px/1.1 "Bricolage Grotesque",sans-serif;margin:0 0 24px}
+form{display:flex;flex-direction:column;gap:14px;text-align:left}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+input,button{font:inherit;min-height:50px;border-radius:14px;border:1px solid var(--line);padding:10px 14px;background:var(--surface);color:var(--ink)}
+.primary{border-radius:999px;border:0;background:var(--accent);color:var(--on);font-weight:600}
+p{margin:0}
 </style>
 </head>
 <body>

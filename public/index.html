@@ -3,250 +3,434 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ja-Plan Gästeliste</title>
+<title>Ja-Plan</title>
 <style>
-:root{--bg:#F8F3EE;--card:#fff;--text:#2E1F2B;--muted:#6D5B69;--line:#E2D3C9;--accent:#9C432C;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#1D141B;--card:#2A1E27;--text:#F5EDE8;--muted:#BBA9B5;--line:#48353F;--accent:#E79A82;--on:#1D141B}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:20px 16px 48px}
-main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-h1{font:600 32px/1.1 Georgia,serif;margin:0}
-input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
-input,select{width:100%}
-button{cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
-button:disabled{opacity:.5;cursor:default}
+@font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(/fonts/figtree-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:500;font-display:swap;src:url(/fonts/figtree-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:600;font-display:swap;src:url(/fonts/figtree-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:600;font-display:swap;src:url(/fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:700;font-display:swap;src:url(/fonts/bricolage-grotesque-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#F5F7F5;--surface:#fff;--ink:#14241F;--muted:#5A6B65;--line:#E3E9E6;--accent:#C2255C;--on:#fff;--tint:#FBE9EF;--hero:#173D33;--heroink:#F2F8F5;--bad:#B3261E;--shadow:0 1px 2px #14241f0f,0 8px 24px #14241f0a}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1715;--surface:#182320;--ink:#EDF4F1;--muted:#9DB0A9;--line:#2A3935;--accent:#FF8FB3;--on:#2A0713;--tint:#3A1D28;--hero:#1F4A3E;--bad:#FF8A80;--shadow:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;padding:0 16px calc(140px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-family:"Bricolage Grotesque",Figtree,system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+h1{font-size:34px;line-height:1.1;padding:24px 0 14px}
+h2{font-size:19px}
+p{margin:0}
+main,header{max-width:600px;margin:0 auto}
+main{display:flex;flex-direction:column;gap:14px}
+input,select,textarea,button{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:left}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:48px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+small,.hint{color:var(--muted);font-size:13.5px}
+.bad{color:var(--bad)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.link{color:var(--accent);font-weight:600;min-height:44px;padding:0 4px}
+.surface{background:var(--surface);border-radius:20px;box-shadow:var(--shadow)}
+.pad{padding:16px;display:flex;flex-direction:column;gap:10px}
+.list>*+*{border-top:1px solid var(--line)}
+.line{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.grow small{display:block}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.pill{font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--bg);white-space:nowrap}
+.pill.hot{background:var(--tint);color:var(--accent)}
+.avatar{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:15px}
+.tick{appearance:none;width:26px;height:26px;margin:0;flex:none;border:2px solid var(--muted);border-radius:50%;cursor:pointer}
+.tick:checked{border-color:var(--accent);background:var(--accent) radial-gradient(circle,var(--on) 0 4px,transparent 5px)}
+.hero{position:relative;overflow:hidden;background:var(--hero);color:var(--heroink);border-radius:28px;padding:24px 22px;width:100%}
+.hero .num{display:block;font-size:76px;line-height:1}
+.hero .num.text{font-size:30px;line-height:1.15;max-width:11em}
+.hero p{opacity:.85}
+.hero svg{position:absolute;right:-18px;top:14px;width:150px;opacity:.5;fill:none;stroke:#F3A9C1;stroke-width:3}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.duo button{padding:16px}
+.duo .num{display:block;font-size:30px}
+.bar{display:flex;gap:2px;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px}
+.legend span{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}
+.legend i{width:10px;height:10px;border-radius:50%}
+.seg{display:flex;gap:4px;background:var(--line);border-radius:999px;padding:4px;overflow-x:auto;scrollbar-width:none}
+.seg button{flex:1 0 auto;text-align:center;min-height:38px;padding:0 12px;border-radius:999px;font-weight:600;font-size:14.5px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.wrap{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);text-align:center}
+.chip[aria-pressed=true],.choice input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.fab{position:fixed;right:max(16px,calc(50% - 300px));bottom:calc(84px + env(safe-area-inset-bottom));min-height:54px;padding:0 22px;box-shadow:0 8px 24px #0003;z-index:2}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted)}
+nav button span{display:grid;place-items:center;width:52px;height:28px;border-radius:999px}
+nav button[aria-pressed=true]{color:var(--ink)}
+nav button[aria-pressed=true] span{background:var(--tint);color:var(--accent)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+dialog{width:100%;max-width:600px;max-height:92vh;margin:auto auto 0;background:var(--bg);color:var(--ink);border:0;border-radius:28px 28px 0 0;padding:0 18px}
+dialog::backdrop{background:#0b1a1588}
+dialog form{display:flex;flex-direction:column;gap:16px;padding-top:20px}
+.field{display:flex;flex-direction:column;gap:6px;border:0;padding:0;margin:0;min-width:0;font-size:14px;font-weight:600}
+.field legend{padding:0 0 6px}
+.field>*{font-weight:400;font-size:16px}
+.choice{position:relative}
+.choice input{position:absolute;opacity:0}
+.choice span{display:grid;place-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.choice input:focus-visible+span{outline:3px solid var(--accent)}
+.step{display:flex;align-items:center;gap:16px}
+.step button{width:48px;height:48px;border-radius:50%;background:var(--surface);border:1px solid var(--line);text-align:center;font-size:24px}
+.step output{font-size:22px;font-weight:600;min-width:2ch;text-align:center}
+details summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:32px}
+details[open]{display:flex;flex-direction:column;gap:16px}
+.sheetbar{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.greet{background:var(--hero);color:var(--heroink);text-align:center;padding:32px 22px;border-radius:120px 120px 20px 20px;width:100%}
+.greet h2{margin-bottom:8px}
+.rings{display:flex}
+.rings i{width:34px;height:34px;border-radius:50%;border:3px solid var(--muted);display:grid;place-items:center;font:600 13px Figtree,sans-serif;font-style:normal;background:var(--surface)}
+.rings i+i{margin-left:-9px}
+.rings i.on{border-color:var(--accent);color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:5;white-space:nowrap}
+.toast[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
+.account{position:absolute;right:16px;top:24px}
+body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar .bad{display:none}
+[hidden]{display:none!important}
+.sheet{display:flex;flex-direction:column;gap:14px;padding:20px 0}
 </style>
 </head>
 <body>
-<main>
-<h1>Unsere Gästeliste</h1>
-<div class="userbar"><span id="who"></span><button type="button" id="logout">Abmelden</button></div>
-<style>.userbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
-details form{border:0;padding:10px 0 0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
-[hidden]{display:none!important}</style>
-<style>
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
-.stat b{display:block;font-size:28px}
-.stat span,.hint{color:var(--muted);font-size:13px}
-#status{margin:0}
-</style>
-<div class="stats">
-<div class="stat"><b id="nA">–</b><span>nur A</span></div>
-<div class="stat"><b id="nB">–</b><span>A + B</span></div>
-<div class="stat"><b id="nC">–</b><span>alle (A–C)</span></div>
-</div>
-<p id="status" class="hint" role="status">Liste wird geladen …</p>
-<style>
-form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
-label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-label>*{font-size:16px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kids{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
-.kids .check{flex:1;flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--text)}
-.check input{width:22px;height:22px;min-height:0;margin:0}
-#kidsBox{width:110px}
-#kidsBox[hidden]{display:none}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.actions .primary{flex:1}
-</style>
-<form id="f">
-<label>Name<input id="name" maxlength="80" required autocomplete="off" placeholder="z. B. Lisa"></label>
-<div class="two">
-<label>Beziehung<select id="rel"></select></label>
-<label>Priorität<select id="prio">
-<option value="A">A: muss dabei sein</option>
-<option value="B">B: sehr gern</option>
-<option value="C">C: wenn Platz ist</option>
-</select></label>
-</div>
-<div class="kids">
-<label class="check"><input type="checkbox" id="hasKids">Bringt Kinder mit</label>
-<label id="kidsBox" hidden>Anzahl Kinder<input type="number" id="kids" min="1" max="15" step="1" value="1" inputmode="numeric"></label>
-</div>
-<label>Gehört zusammen mit<select id="group"><option value="">niemandem</option></select></label>
-<div class="actions">
-<button class="primary" id="save" disabled>Hinzufügen</button>
-<button type="button" id="cancel" hidden>Abbrechen</button>
-<button type="button" id="del" hidden>Löschen</button>
-</div>
-</form>
-<style>
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;flex:none}
-#list{display:flex;flex-direction:column;gap:10px}
-.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.grp h2{margin:0;padding:8px 14px 0;font-size:12px;font-weight:600;color:var(--muted)}
-.guest{display:flex;align-items:center;gap:8px;width:100%;border:0;border-left:8px solid;border-radius:0;text-align:left;background:none}
-.guest .n{flex:1;overflow-wrap:anywhere}
-.guest small{color:var(--muted)}
-.pr{font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 8px}
-</style>
-<div class="legend" id="legend"></div>
-<input id="q" type="search" placeholder="Suchen" aria-label="Gäste suchen">
-<div id="list"></div>
-<p class="hint">Tippt auf einen Namen, um ihn zu ändern. Erwachsene tragt ihr einzeln ein, Kinder als Anzahl bei einer Begleitperson. Die Zahlen oben zählen sie mit.</p>
-<button type="button" id="export">Sicherung herunterladen</button>
-<label>Sicherung einspielen (JSON)<input type="file" id="import" accept=".json,application/json"></label>
-<details><summary>Mein Passwort ändern</summary>
-<form id="pw">
-<label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label>
-<label>Neues Passwort (mind. 10 Zeichen)<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
-<button>Passwort ändern</button><p class="hint" role="status"></p>
-</form></details>
-<details id="admin" hidden><summary>Personen verwalten</summary>
-<div id="users"></div>
-<form id="add">
-<label>Benutzername<input name="name" maxlength="40" autocapitalize="none" autocomplete="off" required></label>
-<label>Startpasswort (mind. 10 Zeichen)<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
-<label>Rechte<select name="role"><option value="edit">Bearbeiten</option><option value="view">Nur ansehen</option><option value="admin">Admin</option></select></label>
-<button>Person anlegen</button><p class="hint" role="status"></p>
-</form></details>
-</main>
+<header><h1 id="title">Ja-Plan</h1><button class="btn account" id="account">Konto</button></header>
+<main id="main"><p class="hint">Wird geladen …</p></main>
+<div id="action"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<nav id="nav" aria-label="Bereiche"></nav>
+<dialog id="dlg"></dialog>
 <script>
-const REL={fam:["Familie","#C2452D"],freund:["Freunde","#2F7D5B"],arbeit:["Arbeit","#2D6CB5"],bekannt:["Bekannte","#B07D12"],sonst:["Sonstige","#7A5C99"]};
+const COLLS=["guests","tasks","costs","vendors","tables","rules","timeline","ideas","settings"];
+const data=Object.fromEntries(COLLS.map(c=>[c,[]]));
+const loaded=new Set();
+let db=null,error="",tab="start",sub={plan:"tasks",tag:"seats"},filter="",prio="",editing=null;
 const $=id=>document.getElementById(id);
-let db=null,guests=[],editing=null,ready=false,busy=false,armed=false;
-const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const dot=c=>{const d=el("span","dot");d.style.background=c;return d};
+function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-for(const [k,[n,c]] of Object.entries(REL)){$("rel").add(new Option(n,k));const s=el("span");s.append(dot(c),n);$("legend").append(s)}
+const eur=n=>Math.round(n||0).toLocaleString("de-DE")+" €";
+const day=s=>s?new Date(s+"T12:00").toLocaleDateString("de-DE"):"";
+const heads=g=>1+(g.kids||0);
+const count=list=>list.reduce((s,g)=>s+heads(g),0);
+const settings=()=>data.settings.find(s=>s.id==="main")||{id:"main"};
+let who="braut";
+const me=()=>who, you=()=>me()==="braut"?"braeutigam":"braut";
+const REL={fam:["Familie","#C2452D"],freund:["Freunde","#2F7D5B"],arbeit:["Arbeit","#2D6CB5"],bekannt:["Bekannte","#B07D12"],sonst:["Sonstige","#7A5C99"]};
+const RSVP={offen:"Offen",ja:"Zugesagt",nein:"Abgesagt"};
+const coming=()=>data.guests.filter(g=>g.rsvp!=="nein");
 
-function groups(){const m=new Map();for(const g of guests){if(!m.has(g.group))m.set(g.group,[]);m.get(g.group).push(g)}return m}
+let toastTimer;
+function flash(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,2000)}
+async function save(coll,obj){const {id,...v}=obj;try{await db.doc(coll+"/"+(id||uid())).set(v);return true}catch{toast("Speichern hat nicht geklappt. Bitte erneut versuchen.");return false}}
+async function remove(coll,id){try{await db.doc(coll+"/"+id).delete()}catch{toast("Löschen hat nicht geklappt.")}}
+function toast(t){error=t;render();scrollTo(0,0)}
 
-function options(want){
-  const s=$("group"),val=want??s.value;s.length=1;
-  for(const [key,all] of groups()){
-    const others=all.filter(g=>g.id!==editing);
-    if(others.length)s.add(new Option(others.map(g=>g.name).join(" & "),key));
+/* ---------- Formular-Dialog ---------- */
+const FIELDS={
+ guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["kids","Kinder als Begleitung (Anzahl)","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
+ tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
+ costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
+ vendors:[["name","Name"],["cat","Kategorie",["Location","Catering","Fotografie","Musik","Floristik","Kleidung","Sonstiges"].map(x=>[x,x])],["status","Status",[["idee","Idee"],["angefragt","Angefragt"],["angebot","Angebot liegt vor"],["gebucht","Gebucht"]]],["amount","Preis (€)","number"],["paid","Anzahlung bezahlt (€)","number"],["due","Nächste Zahlung am","date"],["note","Kontakt und Notizen","area"]],
+ tables:[["name","Tischname"],["seats","Plätze","number"]],
+ rules:[["a","Nicht an denselben Tisch: Person 1","guest"],["b","Person 2","guest"]],
+ timeline:[["time","Uhrzeit","time"],["name","Programmpunkt"],["owner","Wer kümmert sich"]],
+ ideas:[["name","Idee zum Abstimmen (Ort, Song, Deko …)"]],
+ settings:[["date","Hochzeitstermin","date"],["budget","Gesamtbudget (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"]]
+};
+const TITLE={guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
+const MORE=["food","greet","gift","thanked"];
+function control(k,label,type,opts){
+  if(k==="kids"){
+    let n=0;const out=h("output",null,"0"),set=v=>{n=Math.max(0,Math.min(15,Number(v)||0));out.textContent=n};
+    const box=h("fieldset",{class:"field"},h("legend",null,"Kinder als Begleitung"),h("div",{class:"step"},h("button",{type:"button","aria-label":"Ein Kind weniger",onclick:()=>set(n-1)},"−"),out,h("button",{type:"button","aria-label":"Ein Kind mehr",onclick:()=>set(n+1)},"+")));
+    return {box,get value(){return String(n)},set value(v){set(v)}};
   }
-  s.value=val;if(s.selectedIndex<0)s.value="";
+  if(Array.isArray(type)&&type.length<=7){
+    const radios=opts.map(([v,t])=>h("input",{type:"radio",name:k,value:v}));
+    radios[0].checked=true;
+    const box=h("fieldset",{class:"field"},h("legend",null,label),h("div",{class:"wrap"},opts.map(([,t],i)=>h("label",{class:"choice"},radios[i],h("span",null,t)))));
+    return {box,get value(){return radios.find(r=>r.checked)?.value??""},set value(v){const r=radios.find(x=>x.value===String(v));if(r)r.checked=true}};
+  }
+  const el=opts?h("select",null,opts.map(([v,t])=>h("option",{value:v},t))):type==="area"?h("textarea",{rows:3,maxLength:600}):h("input",{type:type||"text",maxLength:120,required:k==="name",inputMode:type==="number"?"numeric":""});
+  return {box:h("label",{class:"field"},label,el),get value(){return el.value},set value(v){el.value=v}};
 }
-
-function render(){
-  const n=p=>guests.filter(g=>p.includes(g.prio)).reduce((sum,g)=>sum+1+(g.kids||0),0);
-  if(ready){$("nA").textContent=n("A");$("nB").textContent=n("AB");$("nC").textContent=n("ABC")}
-  const q=$("q").value.trim().toLowerCase(),list=$("list");list.textContent="";
-  for(const all of groups().values()){
-    if(q&&!all.some(g=>g.name.toLowerCase().includes(q)))continue;
-    const box=el("div","grp");
-    if(all.length>1)box.append(el("h2",null,"Gehören zusammen ("+all.length+")"));
-    for(const g of all){
-      const [rn,rc]=REL[g.rel]||REL.sonst;
-      const b=el("button","guest");b.type="button";b.style.borderLeftColor=rc;
-      const name=el("span","n",g.name);
-      if(g.kids)name.append(el("small",null," + "+g.kids+(g.kids===1?" Kind":" Kinder")));
-      b.append(name,el("small",null,rn),el("span","pr",g.prio));
-      b.onclick=()=>edit(g.id);box.append(b);
+function edit(coll,obj={},draft){
+  const d=$("dlg"),inputs={},groups=new Map();
+  for(const g of data.guests){if(g.id!==obj.id){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g.name)}}
+  const isNew=!data[coll].some(x=>x.id===obj.id);
+  const title=coll==="settings"?"Eure Eckdaten":isNew?"Neu: "+TITLE[coll]:TITLE[coll]+" bearbeiten";
+  const form=h("form",null,h("h2",null,title)),more=h("details",null,h("summary",null,"Mehr Angaben"));
+  for(const [k,label,type] of FIELDS[coll]){
+    let opts=Array.isArray(type)?type:null;
+    if(type==="group")opts=[["","niemandem"],...[...groups].map(([g,n])=>[g,n.join(" & ")])];
+    if(type==="guest")opts=data.guests.map(g=>[g.id,g.name]).sort((a,b)=>a[1].localeCompare(b[1]));
+    const c=control(k,label,type,opts);
+    let val=draft?draft[k]:obj[k];
+    if(k==="group"&&!draft)val=groups.has(obj.group)?obj.group:"";
+    if(k==="thanked"&&!draft)val=val?"1":"";
+    if(val!=null&&val!=="")c.value=val;
+    inputs[k]=c;(coll==="guests"&&MORE.includes(k)?more:form).append(c.box);
+  }
+  if(coll==="guests"){more.open=MORE.some(k=>inputs[k].value);form.append(more)}
+  const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);flash("Gelöscht")}},"Löschen");
+  form.append(h("div",{class:"sheetbar"},del,h("button",{type:"button",class:"btn",onclick:close},"Abbrechen"),h("button",{class:"btn primary grow"},"Speichern")));
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const v={...obj};
+    for(const [k,,type] of FIELDS[coll]){const raw=inputs[k].value.trim();v[k]=type==="number"?Math.max(0,Number(raw)||0):raw}
+    if(coll==="guests"){
+      v.thanked=!!v.thanked;
+      const old=data.guests.find(g=>g.id===obj.id);
+      if(!v.group)v.group=old&&!data.guests.some(g=>g.id!==old.id&&g.group===old.group)?old.group:uid();
+      if(v.rsvp==="nein")v.table="";
+      v.at=old?old.at:Date.now();
     }
-    list.append(box);
+    if(coll==="rules"&&v.a===v.b){flash("Bitte zwei Personen wählen");return}
+    if(!v.id)v.id=uid();
+    close();if(await save(coll,v))flash("Gespeichert");
+  };
+  editing={coll,obj,inputs};
+  d.textContent="";d.append(form);if(!d.open)d.showModal();d.scrollTop=0;
+}
+function close(){editing=null;$("dlg").close()}
+$("dlg").onclose=()=>{if(!$("dlg").open)editing=null};
+
+/* ---------- Bausteine ---------- */
+const surface=(...k)=>h("div",{class:"surface list"},...k);
+const item=(coll,o,title,info,right,left)=>h("button",{class:"line",onclick:()=>edit(coll,o)},left,h("span",{class:"grow"},title,o.sample&&h("small",{style:"display:inline"}," (Beispiel)"),info&&h("small",null,info)),right&&h("span",{class:"pill"},right));
+const seg=(list,cur,set)=>h("div",{class:"seg"},list.map(([k,t])=>h("button",{"aria-pressed":String(k===cur),onclick:()=>{set(k);render()}},t)));
+const empty=(t,label,fn)=>h("div",{class:"surface pad"},h("p",null,t),label&&h("button",{class:"btn",style:"align-self:flex-start",onclick:fn},label));
+const head=(t,label,fn)=>h("div",{class:"head"},h("h2",null,t),label&&h("button",{class:"link",onclick:fn},label));
+const avatar=g=>h("span",{class:"avatar","aria-hidden":"true",style:"background:"+(REL[g.rel]||REL.sonst)[1]},g.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase());
+const bar=(value,max)=>h("div",{class:"bar"},h("i",{style:"width:"+(max?Math.min(100,value/max*100):0)+"%"}));
+const go=(t,k,v)=>{tab=t;if(k)sub[k]=v;render();scrollTo(0,0)};
+
+function money(){
+  const s=settings(),booked=data.vendors.filter(v=>v.status==="gebucht");
+  const catering=(s.perHead||0)*count(coming());
+  const sum=(l,k)=>l.reduce((a,x)=>a+(x[k]||0),0);
+  return {budget:s.budget||0,catering,planned:catering+sum(booked,"amount")+sum(data.costs,"amount"),paid:sum(booked,"paid")+sum(data.costs,"paid"),booked};
+}
+const byDue=(a,b)=>(a.due||"9999").localeCompare(b.due||"9999");
+function toggleTask(t){return h("div",{class:"line"},h("input",{type:"checkbox",class:"tick",checked:!!t.done,"aria-label":t.name+" erledigt",onchange:async e=>{if(await save("tasks",{...t,done:e.target.checked}))flash(e.target.checked?"Erledigt":"Wieder offen")}}),h("button",{class:"grow",onclick:()=>edit("tasks",t)},h("span",{style:t.done?"text-decoration:line-through;opacity:.6":""},t.name),t.sample&&h("small",{style:"display:inline"}," (Beispiel)"),h("small",null,[day(t.due),{braut:"Braut",braeutigam:"Bräutigam",beide:"Beide"}[t.owner]].filter(Boolean).join(", "))))}
+
+const CHECKLIST=[["Budget und Gästezahl festlegen",12],["Location besichtigen und buchen",12],["Termin beim Standesamt klären",9],["Fotografie und Musik buchen",9],["Save-the-Date verschicken",8],["Kleidung aussuchen",7],["Anmeldung zur Eheschließung beim Standesamt",5],["Einladungen verschicken",4],["Ringe aussuchen",3],["Sitzplan und Ablauf festlegen",1]];
+async function loadChecklist(){
+  const date=settings().date;
+  for(const [i,[name,m]] of CHECKLIST.entries()){
+    let due="";if(date){const d=new Date(date+"T12:00");d.setMonth(d.getMonth()-m);const t=new Date();due=(d<t?t:d).toISOString().slice(0,10)}
+    await save("tasks",{id:"std"+i,name,due,owner:"beide"});
   }
-  if(ready&&!guests.length)list.append(el("p","hint","Noch niemand eingetragen. Wer fällt euch als Erstes ein?"));
 }
+async function samples(){
+  const s=true;
+  const list=[["vendors",{id:"bsp1",name:"Landgut Sonnenhof",cat:"Location",status:"angebot",amount:3500,paid:0}],["vendors",{id:"bsp2",name:"Foto Lichtblick",cat:"Fotografie",status:"gebucht",amount:1800,paid:400}],["costs",{id:"bsp3",name:"Ringe",amount:1500,paid:0}],["tables",{id:"bsp4",name:"Brauttisch",seats:8}],["tables",{id:"bsp5",name:"Tisch Rosen",seats:8}],["timeline",{id:"bsp6",time:"14:00",name:"Trauung",owner:"Standesbeamtin"}],["timeline",{id:"bsp7",time:"16:00",name:"Sektempfang und Fotos",owner:"Trauzeugen"}],["timeline",{id:"bsp8",time:"18:30",name:"Abendessen",owner:"Catering"}],["ideas",{id:"bsp9",name:"Freie Trauung im Garten"}],["ideas",{id:"bsp10",name:"Candy-Bar"}],["ideas",{id:"bsp11",name:"Live-Band statt DJ"}]];
+  for(const [c,o] of list)await save(c,{...o,sample:s});
+}
+async function clearSamples(){for(const c of COLLS)for(const o of data[c].filter(x=>x.sample))await remove(c,o.id)}
 
-function mode(){
-  $("save").textContent=editing?"Speichern":"Hinzufügen";
-  $("cancel").hidden=$("del").hidden=!editing;
-  $("save").disabled=!ready||busy;
-  armed=false;$("del").textContent="Löschen";
-}
-function setKids(k){$("hasKids").checked=k>0;$("kidsBox").hidden=!(k>0);$("kids").value=k>0?k:1}
-$("hasKids").onchange=()=>{$("kidsBox").hidden=!$("hasKids").checked};
-function reset(){editing=null;setKids(0);$("name").value="";mode();options("");}
-function edit(id){
-  const g=guests.find(x=>x.id===id);if(!g)return;
-  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;setKids(g.kids||0);
-  mode();options(groups().get(g.group).length>1?g.group:"");
-  $("f").scrollIntoView({behavior:"smooth"});
-}
-async function write(job){
-  busy=true;mode();
-  try{await job();$("status").textContent="Gespeichert.";reset()}
-  catch(e){$("status").textContent="Das Speichern hat nicht geklappt. Eure Eingabe steht noch da.";}
-  busy=false;$("save").disabled=!ready;
-}
-$("f").onsubmit=e=>{
-  e.preventDefault();
-  const name=$("name").value.trim();if(!name||!ready||busy)return;
-  const id=editing||uid(),old=guests.find(g=>g.id===id);
-  let group=$("group").value;
-  if(!group)group=old&&groups().get(old.group).length===1?old.group:uid();
-  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,kids:$("hasKids").checked?Math.min(15,Math.max(1,parseInt($("kids").value,10)||1)):0,memo:old?.memo||"",at:old?old.at:Date.now()}));
+/* ---------- Ansichten ---------- */
+function rings(){const t=document.createElement("template");t.innerHTML='<svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="60" cy="55" r="44"/><circle cx="106" cy="55" r="44"/></svg>';return t.content.firstChild}
+const VIEWS={
+ start(){
+  const s=settings(),m=money(),open=data.tasks.filter(t=>!t.done).sort(byDue);
+  const days=s.date?Math.ceil((new Date(s.date+"T12:00")-Date.now())/864e5):null;
+  const hasSample=COLLS.some(c=>data[c].some(x=>x.sample));
+  const yes=count(data.guests.filter(g=>g.rsvp==="ja")),all=count(data.guests);
+  return [
+   h("button",{class:"hero",onclick:()=>edit("settings",s)},rings(),
+     days>0?[h("span",{class:"num"},String(days)),h("p",null,(days===1?"Tag":"Tage")+" bis zum Ja, am "+day(s.date))]
+     :[h("span",{class:"num text"},days==null?"Wann sagt ihr Ja?":days===0?"Heute ist euer Tag!":"Verheiratet!"),h("p",null,days==null?"Termin und Budget eintragen":day(s.date))]),
+   h("div",{class:"duo"},
+     h("button",{class:"surface",onclick:()=>go("guests")},h("span",{class:"num"},String(all)),h("small",null,yes?"Gäste, "+yes+" zugesagt":"Gäste auf der Liste")),
+     h("button",{class:"surface",onclick:()=>go("plan","plan","budget")},h("span",{class:"num"+(m.budget&&m.planned>m.budget?" bad":"")},m.budget?eur(m.budget-m.planned):eur(m.planned)),h("small",null,m.budget?"vom Budget frei":"verplant"))),
+   head("Als Nächstes",data.tasks.length?"Alle Aufgaben":null,()=>go("plan","plan","tasks")),
+   !data.tasks.length?empty("Startet mit den zehn wichtigsten Aufgaben auf dem Weg zur Hochzeit.","Checkliste laden",loadChecklist)
+     :open.length?surface(open.slice(0,3).map(toggleTask)):empty("Alles erledigt. Zeit zum Anstoßen."),
+   h("p",{class:"hint",style:"margin-top:16px"},"Das ist ein Prototyp. Zusagen durch Gäste, QR-Codes, Fotoalbum und die Ansicht für Trauzeugen folgen."),
+   h("button",{class:"link",onclick:hasSample?clearSamples:samples},hasSample?"Alle Beispiele entfernen":"Mit Beispielen ausprobieren")
+  ];
+ },
+ guests(){
+  const n=p=>count(data.guests.filter(g=>g.prio===p)),total=count(data.guests);
+  const list=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
+  const fill=()=>{list.textContent="";const q=filter.toLowerCase();
+   const groups=new Map();for(const g of [...data.guests].sort((a,b)=>a.at-b.at)){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g)}
+   for(const all of groups.values()){
+    if(q&&!all.some(g=>g.name.toLowerCase().includes(q)))continue;
+    if(prio&&!all.some(g=>g.prio===prio))continue;
+    list.append(surface(all.map(g=>item("guests",g,g.name,[(REL[g.rel]||REL.sonst)[0],g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(", "),g.prio,avatar(g)))));
+   }
+   if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
+  };
+  fill();
+  return [
+   h("div",{class:"surface pad"},h("h2",null,total+" Personen"),
+     h("div",{class:"bar","aria-hidden":"true"},[["A",1],["B",.6],["C",.3]].map(([p,o])=>h("i",{style:"width:"+(total?n(p)/total*100:0)+"%;opacity:"+o}))),
+     h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Kinder")),
+   h("input",{id:"q",type:"search",placeholder:"Name suchen","aria-label":"Gäste suchen",value:filter,oninput:e=>{filter=e.target.value;fill()}}),
+   seg([["","Alle"],["A","A"],["B","B"],["C","C"]],prio,k=>prio=k),
+   h("div",{class:"legend"},Object.values(REL).map(([t,c])=>h("span",null,h("i",{style:"background:"+c}),t))),
+   list];
+ },
+ plan(){
+  const out=[seg([["tasks","Aufgaben"],["budget","Budget"],["vendors","Dienstleister"]],sub.plan,k=>sub.plan=k)];
+  if(sub.plan==="tasks"){
+   const open=data.tasks.filter(t=>!t.done).sort(byDue),done=data.tasks.filter(t=>t.done);
+   if(!data.tasks.length)out.push(empty("Noch keine Aufgaben. Mit eingetragenem Termin bekommt die Checkliste auch Fälligkeiten.","Checkliste laden",loadChecklist));
+   if(open.length)out.push(surface(open.map(toggleTask)));
+   if(done.length)out.push(head("Erledigt"),surface(done.map(toggleTask)));
+  }else if(sub.plan==="budget"){
+   const m=money(),over=m.budget&&m.planned>m.budget;
+   out.push(h("button",{class:"surface pad",onclick:()=>edit("settings",settings())},h("span",{class:"num",style:"font-size:40px"},eur(m.planned)),h("span",null,m.budget?"verplant von "+eur(m.budget):"verplant. Antippen, um ein Budget festzulegen."),m.budget?bar(m.planned,m.budget):null,h("small",{class:over?"bad":""},over?eur(m.planned-m.budget)+" über dem Budget":"Davon schon bezahlt: "+eur(m.paid))),
+    head("Posten"),
+    surface(
+     h("button",{class:"line",onclick:()=>edit("settings",settings())},h("span",{class:"grow"},"Essen und Getränke",h("small",null,count(coming())+" Personen × "+eur(settings().perHead))),h("span",{class:"pill"},eur(m.catering))),
+     m.booked.map(v=>item("vendors",v,v.name,"gebucht, bezahlt "+eur(v.paid),eur(v.amount))),
+     data.costs.map(c=>item("costs",c,c.name,"bezahlt "+eur(c.paid),eur(c.amount)))));
+  }else{
+   const ST={gebucht:"Gebucht",angebot:"Angebot",angefragt:"Angefragt",idee:"Idee"};
+   if(!data.vendors.length)out.push(empty("Sammelt hier Locations, Fotografen und Musik, samt Angeboten und Zahlungsterminen."));
+   for(const [k,t] of Object.entries(ST)){const l=data.vendors.filter(v=>v.status===k);if(l.length)out.push(head(t),surface(l.map(v=>item("vendors",v,v.name,[v.cat,v.due?"Zahlung am "+day(v.due):""].filter(Boolean).join(", "),v.amount?eur(v.amount):""))))}
+  }
+  return out;
+ },
+ tag(){
+  const out=[seg([["seats","Sitzplan"],["time","Ablauf"],["greet","Grüße"],["thanks","Danke"]],sub.tag,k=>sub.tag=k)];
+  const sorted=[...data.guests].sort((a,b)=>a.name.localeCompare(b.name));
+  if(sub.tag==="seats"){
+   const ids=new Set(data.tables.map(t=>t.id)),free=coming().filter(g=>!ids.has(g.table));
+   out.push(h("p",{class:"hint"},count(free)+" Personen noch ohne Platz. Zusammengehörige setzen sich gemeinsam."));
+   if(!data.tables.length)out.push(empty("Legt den ersten Tisch an und setzt eure Gäste darauf."));
+   for(const t of data.tables){
+    const at=coming().filter(g=>g.table===t.id),n=count(at);
+    const clash=data.rules.filter(r=>at.some(g=>g.id===r.a)&&at.some(g=>g.id===r.b)).map(r=>[r.a,r.b].map(i=>at.find(g=>g.id===i).name).join(" und "));
+    out.push(h("div",{class:"surface pad"},h("div",{class:"head",style:"margin:0"},h("h2",{class:"grow"},t.name,t.sample&&h("small",{style:"display:inline"}," (Beispiel)")),h("button",{class:"link",onclick:()=>edit("tables",t)},"Ändern")),
+     bar(n,t.seats),h("small",{class:n>t.seats?"bad":""},n+" von "+t.seats+" Plätzen belegt"),
+     clash.map(c=>h("small",{class:"bad"},c+" sollen nicht zusammensitzen.")),
+     at.length>0&&h("div",{class:"wrap"},at.map(g=>h("button",{class:"chip","aria-label":g.name+" vom Tisch nehmen",onclick:()=>save("guests",{...g,table:""})},g.name+(g.kids?" +"+g.kids:"")+"  ×"))),
+     free.length>0&&h("select",{"aria-label":"Gast an "+t.name+" setzen",onchange:async e=>{const g=free.find(x=>x.id===e.target.value);if(!g)return;for(const m of free.filter(x=>x.group===g.group))await save("guests",{...m,table:t.id})}},h("option",{value:""},"Gast dazusetzen"),[...free].sort((a,b)=>a.name.localeCompare(b.name)).map(g=>h("option",{value:g.id},g.name)))));
+   }
+   const nm=i=>data.guests.find(g=>g.id===i)?.name||"?";
+   out.push(head("Nicht zusammensetzen","Regel anlegen",()=>edit("rules",{})),data.rules.length?surface(data.rules.map(r=>item("rules",r,nm(r.a)+" und "+nm(r.b)))):h("p",{class:"hint"},"Noch keine Sitzregeln."));
+  }else if(sub.tag==="time"){
+   const l=[...data.timeline].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+   out.push(l.length?surface(l.map(x=>item("timeline",x,x.name,x.owner,"",h("b",{style:"width:52px;flex:none"},x.time)))):empty("Von der Trauung bis zum letzten Tanz: Plant euren Tag Schritt für Schritt."));
+  }else if(sub.tag==="greet"){
+   out.push(h("p",{class:"hint"},"So begrüßt ihr jeden Gast auf seiner eigenen Seite."),
+    h("select",{"aria-label":"Begrüßung schreiben für",onchange:e=>{const g=data.guests.find(x=>x.id===e.target.value);if(g)edit("guests",g)}},h("option",{value:""},"Begrüßung schreiben für …"),sorted.map(g=>h("option",{value:g.id},g.name))),
+    sorted.filter(g=>g.greet).map(g=>h("button",{class:"greet",onclick:()=>edit("guests",g)},h("h2",null,"Schön, dass du da bist, "+g.name),h("p",null,g.greet))),
+    head("Fotomissionen für eure Gäste"),surface(["Fotografiere jemanden, den du noch nicht kennst","Das schönste Detail auf eurem Tisch","Ein Selfie mit dem Brautpaar"].map(t=>h("div",{class:"line"},t))));
+  }else{
+   out.push(h("div",{class:"surface pad"},h("h2",null,sorted.filter(g=>g.thanked).length+" von "+sorted.length+" Karten verschickt"),bar(sorted.filter(g=>g.thanked).length,sorted.length),h("small",null,"Tippt auf einen Namen, um das Geschenk zu notieren.")),
+    surface(sorted.map(g=>h("div",{class:"line"},h("input",{type:"checkbox",class:"tick",checked:!!g.thanked,"aria-label":"Danke an "+g.name+" verschickt",onchange:e=>save("guests",{...g,thanked:e.target.checked})}),h("button",{class:"grow",onclick:()=>edit("guests",g)},g.name,g.gift&&h("small",null,g.gift))))));
+  }
+  return out;
+ },
+ wir(){
+  const mine=me(),other=you(),W={ja:"Ja",vielleicht:"Vielleicht",nein:"Nein"},L={braut:"Braut",braeutigam:"Bräutigam"};
+  return [h("p",{class:"hint"},"Stimmt getrennt ab. Die andere Antwort erscheint erst, wenn beide gewählt haben. Wer tippt gerade?"),
+   seg(Object.entries(L),who,k=>{who=k;try{localStorage.setItem("who",k)}catch{}}),
+   !data.ideas.length&&empty("Sammelt Ideen für Orte, Songs oder Deko und findet eure Treffer."),
+   data.ideas.map(i=>{const a=i[mine],b=i[other];
+    return h("div",{class:"surface pad"},h("div",{class:"head",style:"margin:0"},h("div",{class:"rings","aria-hidden":"true"},h("i",{class:i.braut?"on":""},"Br"),h("i",{class:i.braeutigam?"on":""},"Bm")),h("h2",{class:"grow"},i.name,i.sample&&h("small",{style:"display:inline"}," (Beispiel)")),h("button",{class:"link",onclick:()=>edit("ideas",i)},"Ändern")),
+     h("div",{class:"wrap"},Object.entries(W).map(([k,t])=>h("button",{class:"chip","aria-pressed":String(a===k),onclick:()=>save("ideas",{...i,[mine]:k})},t))),
+     h("small",null,!a?(b?L[other]+" hat schon gewählt. Du bist dran.":"Noch keine Stimme."):!b?"Warten auf "+L[other]+".":a===b?"Treffer: beide sagen "+W[a]+".":"Redet darüber: "+L[mine]+" sagt "+W[a]+", "+L[other]+" sagt "+W[b]+"."))})];
+ }
 };
-$("del").onclick=()=>{
-  if(!armed){armed=true;$("del").textContent="Wirklich löschen?";return}
-  write(()=>db.doc("guests/"+editing).delete());
-};
-$("cancel").onclick=reset;
-$("q").oninput=render;
+const TABS=[["start","Start","Ja-Plan",'<path d="M4 11l8-7 8 7v9H4z"/>'],["guests","Gäste","Gäste",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-7 13-7 13 0M16 5a3.5 3.5 0 010 6.5M18 15c2.5.8 3.5 2.5 3.5 5"/>'],["plan","Planung","Planung",'<path d="M4 6l1.5 1.5L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11 6h9M11 12h9M11 18h9"/>'],["tag","Der Tag","Euer Tag",'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>'],["wir","Wir","Nur ihr zwei",'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>']];
+function primary(){
+  if(tab==="guests")return ["Gast","guests",{rel:"freund",prio:"A",rsvp:"offen"}];
+  if(tab==="plan")return {tasks:["Aufgabe","tasks",{owner:"beide"}],budget:["Kosten","costs",{}],vendors:["Dienstleister","vendors",{status:"idee",cat:"Location"}]}[sub.plan];
+  if(tab==="tag")return {seats:["Tisch","tables",{seats:8}],time:["Programmpunkt","timeline",{}]}[sub.tag];
+  if(tab==="wir")return ["Idee","ideas",{}];
+}
+function render(){
+  const nav=$("nav");nav.textContent="";
+  nav.append(...TABS.map(([k,t,,icon])=>{const i=h("span");i.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg>';return h("button",{"aria-pressed":String(k===tab),onclick:()=>go(k)},i,t)}));
+  $("title").textContent=TABS.find(t=>t[0]===tab)[2];
+  const ready=db&&loaded.size===COLLS.length;
+  if(!ready&&!error)return;
+  const focus=document.activeElement?.id;
+  const m=$("main");m.textContent="";
+  if(error)m.append(h("p",{class:"surface pad bad",role:"alert"},error));
+  if(ready)m.append(...VIEWS[tab]().flat(3).filter(Boolean));
+  const p=ready&&primary(),a=$("action");a.textContent="";
+  if(p)a.append(h("button",{class:"btn primary fab",onclick:()=>edit(p[1],{...p[2]})},"+ "+p[0]));
+  if(focus==="q")$("q")?.focus();
+}
+try{who=localStorage.getItem("who")||"braut"}catch{}
 
-function fail(){$("status").textContent="Keine Verbindung zum Server. Bitte Seite neu laden.";}
 async function api(url,method="GET",body){
   const r=await fetch(url,{method,headers:{"X-Ja-Plan":"1","Content-Type":"application/json"},body:body&&JSON.stringify(body)});
   if(r.status===401){location.href="/login";throw new Error("401")}
   if(!r.ok)throw new Error(await r.text());
   return r.status===204?null:r.json();
 }
-const ROLE={admin:"Admin",edit:"Bearbeiten",view:"Nur ansehen"};
-async function loadUsers(){
-  const box=$("users");box.textContent="";
-  for(const u of await api("/api/users")){
-    const row=el("div","row");row.append(el("span",null,u.name+" ("+ROLE[u.role]+")"));
-    if(u.name!==me.name){
-      const b=el("button",null,"Entfernen");b.type="button";
-      b.onclick=async()=>{if(b.textContent==="Entfernen"){b.textContent="Wirklich entfernen?";return}await api("/api/users/"+encodeURIComponent(u.name),"DELETE");await loadUsers()};
-      row.append(b);
-    }
-    box.append(row);
-  }
-}
-let me={};
-async function account(){
-  me=await api("/api/me");
-  $("who").textContent="Angemeldet als "+me.name;
-  if(me.role==="view")$("f").hidden=$("import").parentElement.hidden=true;
-  if(me.role==="admin"){$("admin").hidden=false;await loadUsers()}
-}
-$("logout").onclick=async()=>{await api("/api/logout","POST");location.href="/login"};
-for(const [id,url,done,after] of [["pw","/api/password","Passwort geändert."],["add","/api/users","Person angelegt.",loadUsers]]){
-  $(id).onsubmit=async e=>{
-    e.preventDefault();
-    const f=e.target,msg=f.querySelector("p");
-    try{await api(url,"POST",Object.fromEntries(new FormData(f)));f.reset();msg.textContent=done;await after?.()}
-    catch(err){msg.textContent=err.message}
-  };
-}
-account();
-let last="";
+let last="",account={};
 async function load(){
   try{
-    const data=await api("/api/guests");
-    const json=JSON.stringify(data);
-    if(!ready||json!==last){
-      if(!ready)$("status").textContent="";
-      last=json;ready=true;$("save").disabled=busy;
-      guests=data.sort((a,b)=>a.at-b.at);options();render();
-    }
-  }catch{fail()}
+    const all=await api("/api/data"),json=JSON.stringify(all);
+    if(json===last&&!error)return;
+    last=json;error="";
+    for(const c of COLLS){data[c]=all[c]||[];loaded.add(c)}
+    render();
+  }catch{error="Keine Verbindung zum Server.";render()}
 }
 db={doc:path=>({
-  set:async v=>{await api("/api/"+path,"PUT",v);await load()},
-  delete:async()=>{await api("/api/"+path,"DELETE");await load()}
+  set:async v=>{await api("/api/data/"+path,"PUT",v);await load()},
+  delete:async()=>{await api("/api/data/"+path,"DELETE");await load()}
 })};
-$("export").onclick=()=>{
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(guests,null,2)],{type:"application/json"}));
-  a.download="ja-plan-gaeste.json";a.click();URL.revokeObjectURL(a.href);
-};
-$("import").onchange=async e=>{
-  const file=e.target.files[0];if(!file)return;
-  try{const r=await api("/api/import","POST",JSON.parse(await file.text()));await load();$("status").textContent=r.imported+" Einträge importiert."}
-  catch{$("status").textContent="Import hat nicht geklappt."}
-  e.target.value="";
-};
-load();setInterval(load,5000);
+
+/* ---------- Konto, Personen, Sicherung ---------- */
+const ROLE={admin:"Admin",edit:"Bearbeiten",view:"Nur ansehen"};
+const field=(label,el)=>h("label",{class:"field"},label,el);
+function miniForm(title,fields,button,url,done,after){
+  const msg=h("p",{class:"hint",role:"status"});
+  return h("form",{class:"surface pad",style:"padding:16px",onsubmit:async e=>{
+    e.preventDefault();const f=e.target;
+    try{await api(url,"POST",Object.fromEntries(new FormData(f)));f.reset();msg.textContent=done;await after?.()}
+    catch(err){msg.textContent=err.message}
+  }},h("h2",null,title),fields,h("button",{class:"btn"},button),msg);
+}
+async function openAccount(){
+  const d=$("dlg"),users=h("div",{class:"surface list"});
+  const loadUsers=async()=>{
+    users.textContent="";
+    for(const u of await api("/api/users"))users.append(h("div",{class:"line"},h("span",{class:"grow"},u.name,h("small",null,ROLE[u.role])),
+      u.name!==account.name&&h("button",{class:"link",onclick:async e=>{if(e.target.textContent==="Entfernen"){e.target.textContent="Wirklich entfernen?";return}await api("/api/users/"+encodeURIComponent(u.name),"DELETE");await loadUsers()}},"Entfernen")));
+  };
+  const note=h("p",{class:"hint",role:"status"});
+  const input=(name,type,auto,min)=>h("input",{name,type,required:true,autocomplete:auto,autocapitalize:"none",...(min?{minLength:min}:{})});
+  const box=h("div",{class:"sheet"},
+    h("div",{class:"head",style:"margin:0"},h("h2",null,"Angemeldet als "+account.name),h("button",{class:"link",onclick:()=>d.close()},"Schließen")),
+    miniForm("Passwort ändern",[field("Altes Passwort",input("old","password","current-password")),field("Neues Passwort (mind. 10 Zeichen)",input("password","password","new-password",10))],"Passwort ändern","/api/password","Passwort geändert."),
+    account.role==="admin"&&[h("h2",null,"Personen"),users,miniForm("Person anlegen",[field("Benutzername",input("name","text","off")),field("Startpasswort (mind. 10 Zeichen)",input("password","password","new-password",10)),field("Rechte",h("select",{name:"role"},["edit","view","admin"].map(r=>h("option",{value:r},ROLE[r]))))],"Person anlegen","/api/users","Person angelegt.",loadUsers)],
+    h("button",{class:"btn",onclick:()=>{
+      const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),download:"ja-plan-sicherung.json"});
+      a.click();URL.revokeObjectURL(a.href);
+    }},"Sicherung herunterladen"),
+    account.role!=="view"&&field("Sicherung einspielen (JSON)",h("input",{type:"file",accept:".json,application/json",onchange:async e=>{
+      const file=e.target.files[0];if(!file)return;
+      try{const r=await api("/api/import","POST",JSON.parse(await file.text()));await load();note.textContent=r.imported+" Einträge importiert."}
+      catch{note.textContent="Import hat nicht geklappt. Ist es eine Ja-Plan-Sicherung?"}
+      e.target.value="";
+    }})),note,
+    h("button",{class:"btn",onclick:async()=>{await api("/api/logout","POST");location.href="/login"}},"Abmelden"));
+  editing=null;d.textContent="";d.append(box);d.showModal();d.scrollTop=0;
+  if(account.role==="admin")await loadUsers();
+}
+(async()=>{
+  try{account=await api("/api/me")}catch{error="Keine Verbindung zum Server.";render();return}
+  document.body.classList.toggle("view",account.role==="view");
+  $("account").onclick=openAccount;
+  await load();setInterval(load,5000);
+})();
 render();
 </script>
 </body>

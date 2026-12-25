@@ -12,10 +12,16 @@ const ROLES = ['admin', 'edit', 'view'];
 
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'ja-plan.db'));
-db.exec('CREATE TABLE IF NOT EXISTS guests (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
-const upsert = db.prepare('INSERT INTO guests (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data');
-const remove = db.prepare('DELETE FROM guests WHERE id = ?');
-const all = db.prepare('SELECT id, data FROM guests');
+const COLLS = ['guests', 'tasks', 'costs', 'vendors', 'tables', 'rules', 'timeline', 'ideas', 'settings'];
+db.exec('CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (coll, id))');
+// Gäste aus der ersten Version übernehmen
+if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'guests'").get()) {
+  db.exec("INSERT OR IGNORE INTO docs SELECT 'guests', id, data FROM guests; DROP TABLE guests");
+}
+const upsert = db.prepare('INSERT INTO docs VALUES (?, ?, ?) ON CONFLICT(coll, id) DO UPDATE SET data = excluded.data');
+const remove = db.prepare('DELETE FROM docs WHERE coll = ? AND id = ?');
+const all = db.prepare('SELECT coll, id, data FROM docs');
+const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
 
 db.exec(`CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL, role TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL)`);
@@ -77,19 +83,23 @@ function send(res, status, body = '', type = 'text/plain; charset=utf-8', extra 
   res.end(body);
 }
 
-function clean(g) {
-  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  const name = text(g?.name, 80);
-  if (!name) return null;
-  return {
-    name,
-    rel: ['fam', 'freund', 'arbeit', 'bekannt', 'sonst'].includes(g.rel) ? g.rel : 'sonst',
-    prio: ['A', 'B', 'C'].includes(g.prio) ? g.prio : 'C',
-    group: text(g.group, 40) || crypto.randomUUID(),
-    memo: text(g.memo, 300),
-    kids: Number.isInteger(g.kids) ? Math.min(15, Math.max(0, g.kids)) : 0,
-    at: Number.isFinite(g.at) ? g.at : Date.now(),
-  };
+// Nur bekannte Feldtypen speichern: Text, Zahlen, Ja/Nein
+function clean(coll, item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(item).slice(0, 30)) {
+    if (k === 'id' || k === '__proto__') continue;
+    if (typeof v === 'string') out[k] = v.slice(0, 600);
+    else if (typeof v === 'boolean' || Number.isFinite(v)) out[k] = v;
+  }
+  if (coll === 'guests') {
+    if (typeof out.name !== 'string' || !out.name.trim()) return null;
+    out.kids = Number.isInteger(out.kids) ? Math.min(15, Math.max(0, out.kids)) : 0;
+    if (!['A', 'B', 'C'].includes(out.prio)) out.prio = 'C';
+    if (!out.group) out.group = crypto.randomUUID();
+    if (!Number.isFinite(out.at)) out.at = Date.now();
+  }
+  return out;
 }
 
 function readJson(req, max = 1_000_000) {
@@ -122,6 +132,8 @@ const server = http.createServer(async (req, res) => {
     // Schreibzugriffe nur von der eigenen Seite (Schutz vor Cross-Site-Anfragen)
     if (req.method !== 'GET' && req.headers['x-ja-plan'] !== '1') return send(res, 403, 'Nicht erlaubt');
 
+    const font = url.pathname.match(/^\/fonts\/([a-z0-9-]+\.woff2)$/);
+    if (req.method === 'GET' && font) return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'fonts', font[1])), 'font/woff2', { 'Cache-Control': 'max-age=31536000' });
     if (req.method === 'GET' && url.pathname === '/login') return send(res, 200, loginPage, html);
     if (req.method === 'POST' && url.pathname === '/api/login') {
       const body = await readJson(req, 2000);
@@ -164,6 +176,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 204);
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/data') {
+      const out = Object.fromEntries(COLLS.map(c => [c, []]));
+      for (const r of all.all()) out[r.coll]?.push({ ...JSON.parse(r.data), id: r.id });
+      return json(200, out);
+    }
+
     if (url.pathname === '/api/users' || url.pathname.startsWith('/api/users/')) {
       if (me.role !== 'admin') return send(res, 403, 'Nur für Admins');
       if (req.method === 'GET') return json(200, db.prepare('SELECT name, role FROM users ORDER BY name').all());
@@ -187,34 +205,33 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method !== 'GET' && me.role === 'view') return send(res, 403, 'Nur Lesezugriff');
 
-    if (req.method === 'GET' && url.pathname === '/api/guests') {
-      const list = all.all().map(r => ({ id: r.id, ...JSON.parse(r.data) }));
-      return send(res, 200, JSON.stringify(list), 'application/json');
-    }
-
-    const m = url.pathname.match(/^\/api\/guests\/([A-Za-z0-9_-]{1,40})$/);
-    if (m && req.method === 'PUT') {
-      const g = clean(await readJson(req));
-      if (!g) return send(res, 400, 'Name fehlt');
-      upsert.run(m[1], JSON.stringify(g));
-      return send(res, 204);
-    }
-    if (m && req.method === 'DELETE') {
-      remove.run(m[1]);
-      return send(res, 204);
+    const m = url.pathname.match(/^\/api\/data\/([a-z]+)\/([A-Za-z0-9_-]{1,40})$/);
+    if (m && COLLS.includes(m[1])) {
+      if (req.method === 'PUT') {
+        const item = clean(m[1], await readJson(req));
+        if (!item) return send(res, 400, 'Ungültiger Eintrag');
+        upsert.run(m[1], m[2], JSON.stringify(item));
+        return send(res, 204);
+      }
+      if (req.method === 'DELETE') {
+        remove.run(m[1], m[2]);
+        return send(res, 204);
+      }
     }
     if (req.method === 'POST' && url.pathname === '/api/import') {
-      const list = await readJson(req);
-      if (!Array.isArray(list)) return send(res, 400, 'Liste erwartet');
+      const body = await readJson(req, 5_000_000);
+      const source = Array.isArray(body) ? { guests: body } : body; // alte Sicherung: nur Gäste
       let n = 0;
-      for (const item of list) {
-        const g = clean(item);
-        if (!g) continue;
-        const id = /^[A-Za-z0-9_-]{1,40}$/.test(item.id) ? item.id : crypto.randomUUID();
-        upsert.run(id, JSON.stringify(g));
-        n++;
+      for (const coll of COLLS) {
+        for (const item of Array.isArray(source?.[coll]) ? source[coll] : []) {
+          const value = clean(coll, item);
+          if (!value) continue;
+          upsert.run(coll, validId(item.id) ? item.id : crypto.randomUUID(), JSON.stringify(value));
+          n++;
+        }
       }
-      return send(res, 200, JSON.stringify({ imported: n }), 'application/json');
+      if (!n) return send(res, 400, 'Keine Einträge gefunden');
+      return json(200, { imported: n });
     }
     send(res, 404, 'Nicht gefunden');
   } catch {

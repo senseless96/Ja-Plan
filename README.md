@@ -1,6 +1,6 @@
 # Ja-Plan
 
-Unser Wedding Planner. Erster Baustein: die Gästeliste.
+Unser Wedding Planner: Aufgaben, Gäste, Budget, Dienstleister, Sitzplan, Ablauf, Grüße, Dankeskarten und Paar-Modus.
 
 ## Installation auf Unraid
 
@@ -28,7 +28,7 @@ sondern Tailscale/WireGuard oder einen Reverse-Proxy mit HTTPS verwenden.
 ## Konten
 
 `APP_USER` und `APP_PASSWORD` legen beim ersten Start das Admin-Konto an. Weitere Personen legt der Admin
-in der App unter "Personen verwalten" an (Admin, Bearbeiten, Nur ansehen). Jedes Konto sieht die gesamte Gästeliste.
+in der App unter "Personen verwalten" an (Admin, Bearbeiten, Nur ansehen). Jedes Konto sieht alle Daten.
 Admin-Passwort vergessen: Variable `APP_RESET=1` setzen, neu starten, danach wieder entfernen.
 Nach 10 Fehlversuchen ist ein Name pro IP-Adresse 15 Minuten gesperrt.
 
