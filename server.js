@@ -53,6 +53,7 @@ function clean(g) {
     prio: ['A', 'B', 'C'].includes(g.prio) ? g.prio : 'C',
     group: text(g.group, 40) || crypto.randomUUID(),
     memo: text(g.memo, 300),
+    kids: Number.isInteger(g.kids) ? Math.min(15, Math.max(0, g.kids)) : 0,
     at: Number.isFinite(g.at) ? g.at : Date.now(),
   };
 }

@@ -39,6 +39,11 @@ form{background:var(--card);border:1px solid var(--line);border-radius:14px;padd
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 label>*{font-size:16px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kids{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.kids .check{flex:1;flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--text)}
+.check input{width:22px;height:22px;min-height:0;margin:0}
+#kidsBox{width:110px}
+#kidsBox[hidden]{display:none}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .actions .primary{flex:1}
 </style>
@@ -51,6 +56,10 @@ label>*{font-size:16px}
 <option value="B">B: sehr gern</option>
 <option value="C">C: wenn Platz ist</option>
 </select></label>
+</div>
+<div class="kids">
+<label class="check"><input type="checkbox" id="hasKids">Bringt Kinder mit</label>
+<label id="kidsBox" hidden>Anzahl Kinder<input type="number" id="kids" min="1" max="15" step="1" value="1" inputmode="numeric"></label>
 </div>
 <label>Gehört zusammen mit<select id="group"><option value="">niemandem</option></select></label>
 <div class="actions">
@@ -73,7 +82,7 @@ label>*{font-size:16px}
 <div class="legend" id="legend"></div>
 <input id="q" type="search" placeholder="Suchen" aria-label="Gäste suchen">
 <div id="list"></div>
-<p class="hint">Tippt auf einen Namen, um ihn zu ändern. Jede Person zählt einzeln, also auch Partner und Kinder.</p>
+<p class="hint">Tippt auf einen Namen, um ihn zu ändern. Erwachsene tragt ihr einzeln ein, Kinder als Anzahl bei einer Begleitperson. Die Zahlen oben zählen sie mit.</p>
 <button type="button" id="export">Sicherung herunterladen</button>
 <label>Sicherung einspielen (JSON)<input type="file" id="import" accept=".json,application/json"></label>
 </main>
@@ -98,7 +107,7 @@ function options(want){
 }
 
 function render(){
-  const n=p=>guests.filter(g=>p.includes(g.prio)).length;
+  const n=p=>guests.filter(g=>p.includes(g.prio)).reduce((sum,g)=>sum+1+(g.kids||0),0);
   if(ready){$("nA").textContent=n("A");$("nB").textContent=n("AB");$("nC").textContent=n("ABC")}
   const q=$("q").value.trim().toLowerCase(),list=$("list");list.textContent="";
   for(const all of groups().values()){
@@ -109,6 +118,7 @@ function render(){
       const [rn,rc]=REL[g.rel]||REL.sonst;
       const b=el("button","guest");b.type="button";b.style.borderLeftColor=rc;
       const name=el("span","n",g.name);
+      if(g.kids)name.append(el("small",null," + "+g.kids+(g.kids===1?" Kind":" Kinder")));
       b.append(name,el("small",null,rn),el("span","pr",g.prio));
       b.onclick=()=>edit(g.id);box.append(b);
     }
@@ -123,10 +133,12 @@ function mode(){
   $("save").disabled=!ready||busy;
   armed=false;$("del").textContent="Löschen";
 }
-function reset(){editing=null;$("name").value="";mode();options("");}
+function setKids(k){$("hasKids").checked=k>0;$("kidsBox").hidden=!(k>0);$("kids").value=k>0?k:1}
+$("hasKids").onchange=()=>{$("kidsBox").hidden=!$("hasKids").checked};
+function reset(){editing=null;setKids(0);$("name").value="";mode();options("");}
 function edit(id){
   const g=guests.find(x=>x.id===id);if(!g)return;
-  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;
+  editing=id;$("name").value=g.name;$("rel").value=g.rel;$("prio").value=g.prio;setKids(g.kids||0);
   mode();options(groups().get(g.group).length>1?g.group:"");
   $("f").scrollIntoView({behavior:"smooth"});
 }
@@ -142,7 +154,7 @@ $("f").onsubmit=e=>{
   const id=editing||uid(),old=guests.find(g=>g.id===id);
   let group=$("group").value;
   if(!group)group=old&&groups().get(old.group).length===1?old.group:uid();
-  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,memo:old?.memo||"",at:old?old.at:Date.now()}));
+  write(()=>db.doc("guests/"+id).set({name,rel:$("rel").value,prio:$("prio").value,group,kids:$("hasKids").checked?Math.min(15,Math.max(1,parseInt($("kids").value,10)||1)):0,memo:old?.memo||"",at:old?old.at:Date.now()}));
 };
 $("del").onclick=()=>{
   if(!armed){armed=true;$("del").textContent="Wirklich löschen?";return}
