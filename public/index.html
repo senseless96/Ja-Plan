@@ -412,6 +412,7 @@ async function openAccount(){
     miniForm("Passwort ändern",[field("Altes Passwort",input("old","password","current-password")),field("Neues Passwort (mind. 10 Zeichen)",input("password","password","new-password",10))],"Passwort ändern","/api/password","Passwort geändert."),
     account.role==="admin"&&[h("h2",null,"Personen"),users,miniForm("Person anlegen",[field("Benutzername",input("name","text","off")),field("Startpasswort (mind. 10 Zeichen)",input("password","password","new-password",10)),field("Rechte",h("select",{name:"role"},["edit","view","admin"].map(r=>h("option",{value:r},ROLE[r]))))],"Person anlegen","/api/users","Person angelegt.",loadUsers)],
     h("button",{class:"btn",onclick:()=>{
+      if(window.JaPlanApp){window.JaPlanApp.saveBackup(JSON.stringify(data,null,2));return}
       const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),download:"ja-plan-sicherung.json"});
       a.click();URL.revokeObjectURL(a.href);
     }},"Sicherung herunterladen"),
@@ -421,6 +422,7 @@ async function openAccount(){
       catch{note.textContent="Import hat nicht geklappt. Ist es eine Ja-Plan-Sicherung?"}
       e.target.value="";
     }})),note,
+    window.JaPlanApp&&h("button",{class:"btn",onclick:()=>{d.close();window.JaPlanApp.changeServer()}},"Server-Adresse ändern"),
     h("button",{class:"btn",onclick:async()=>{await api("/api/logout","POST");location.href="/login"}},"Abmelden"));
   editing=null;d.textContent="";d.append(box);d.showModal();d.scrollTop=0;
   if(account.role==="admin")await loadUsers();

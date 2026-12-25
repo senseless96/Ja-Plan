@@ -32,6 +32,12 @@ in der App unter "Personen verwalten" an (Admin, Bearbeiten, Nur ansehen). Jedes
 Admin-Passwort vergessen: Variable `APP_RESET=1` setzen, neu starten, danach wieder entfernen.
 Nach 10 Fehlversuchen ist ein Name pro IP-Adresse 15 Minuten gesperrt.
 
+## Android-App
+
+1. Einmalig im Unraid-Terminal `unraid/android-schluessel.sh` ausführen.
+2. GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD` anlegen.
+3. Actions → "Android-App bauen" → Run workflow. Die APK liegt danach unter Releases.
+
 ## Daten
 
 Alles liegt in `/mnt/user/appdata/ja-plan/ja-plan.db`. Diesen Ordner ins Backup aufnehmen.
