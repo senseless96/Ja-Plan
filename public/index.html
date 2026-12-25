@@ -434,6 +434,7 @@ async function load(){
     if(json===last&&!error)return;
     last=json;error="";
     for(const c of COLLS){data[c]=all[c]||[];loaded.add(c)}
+    if(data.guests.some(g=>g.by&&!people[g.by]))people=Object.fromEntries((await api("/api/names")).map(n=>[n,n]));
     render();
   }catch{error="Keine Verbindung zum Server.";render()}
 }
