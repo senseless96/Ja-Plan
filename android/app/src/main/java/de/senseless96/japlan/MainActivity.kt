@@ -41,7 +41,10 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
                 val own = Uri.parse(server)
-                if (target.scheme == own.scheme && target.authority == own.authority) return false
+                // Gleicher Rechnername genügt (z. B. Umleitung von http auf https oder anderer Port),
+                // aber nie von https zurück auf http
+                val web = target.scheme == "https" || (target.scheme == "http" && own.scheme == "http")
+                if (web && target.host.equals(own.host, ignoreCase = true)) return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, target)) } catch (_: ActivityNotFoundException) {}
                 return true
             }
@@ -78,7 +81,12 @@ class MainActivity : Activity() {
             .setCancelable(server.isNotEmpty())
             .setPositiveButton("Verbinden") { _, _ ->
                 var url = input.text.toString().trim().trimEnd('/')
-                if (url.isNotEmpty() && !url.contains("://")) url = "http://$url"
+                // Ohne Angabe: http für IP-Adressen und Heimnetz-Namen, https für Domains
+                if (url.isNotEmpty() && !url.contains("://")) {
+                    val host = url.substringBefore('/').substringBefore(':')
+                    val local = host.all { it.isDigit() || it == '.' } || !host.contains('.') || host.endsWith(".local")
+                    url = (if (local) "http://" else "https://") + url
+                }
                 if (Uri.parse(url).host.isNullOrEmpty()) {
                     dialog = null
                     web.post { askServer("Bitte eine gültige Adresse eingeben.") }
