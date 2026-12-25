@@ -96,6 +96,14 @@ details[open]{display:flex;flex-direction:column;gap:16px}
 body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar .bad{display:none}
 [hidden]{display:none!important}
 .sheet{display:flex;flex-direction:column;gap:14px;padding:20px 0}
+.letter{font-size:15px;color:var(--muted);padding:6px 4px 0}
+.together{padding:8px 14px 0;font-size:13px;font-weight:600;color:var(--accent)}
+.together+*{border-top:0}
+.people{max-height:264px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.people label{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px;cursor:pointer}
+.people label+label{border-top:1px solid var(--line)}
+.people label[hidden]{display:none}
+.people input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -144,6 +152,30 @@ const FIELDS={
 };
 const TITLE={guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
 const MORE=["food","greet","gift","thanked"];
+const byName=(a,b)=>a.name.localeCompare(b.name,"de",{sensitivity:"base"});
+function picker(label,selfId){
+  const others=data.guests.filter(g=>g.id!==selfId).sort(byName),chosen=new Set();
+  const chips=h("div",{class:"wrap"}),boxes=new Map(),rows=new Map();
+  const sync=()=>{
+    for(const [id,b] of boxes)b.checked=chosen.has(id);
+    chips.textContent="";
+    chips.append(...others.filter(g=>chosen.has(g.id)).map(g=>h("button",{type:"button",class:"chip","aria-label":g.name+" entfernen",onclick:()=>{chosen.delete(g.id);sync()}},g.name+"  ×")));
+    if(!chosen.size)chips.append(h("small",null,"Noch niemand ausgewählt"));
+  };
+  const list=h("div",{class:"people"},others.map(g=>{
+    const b=h("input",{type:"checkbox",onchange:()=>{
+      // Wer schon zu einer Gruppe gehört, bringt sie mit
+      if(b.checked)for(const m of others.filter(x=>x.group===g.group))chosen.add(m.id);else chosen.delete(g.id);
+      sync();
+    }});
+    boxes.set(g.id,b);const row=h("label",null,b,h("span",{class:"grow"},g.name));rows.set(g,row);return row;
+  }));
+  const search=h("input",{type:"search",placeholder:"Name suchen","aria-label":"Person suchen",onkeydown:e=>{if(e.key==="Enter")e.preventDefault()},oninput:e=>{const q=e.target.value.trim().toLowerCase();for(const [g,row] of rows)row.hidden=!g.name.toLowerCase().includes(q)}});
+  sync();
+  return {box:h("fieldset",{class:"field"},h("legend",null,label),chips,others.length>0&&[search,list]),
+    get value(){return [...chosen].join(",")},
+    set value(v){chosen.clear();for(const id of String(v).split(","))if(boxes.has(id))chosen.add(id);sync()}};
+}
 function control(k,label,type,opts){
   if(k==="kids"){
     let n=0;const out=h("output",null,"0"),set=v=>{n=Math.max(0,Math.min(15,Number(v)||0));out.textContent=n};
@@ -160,18 +192,17 @@ function control(k,label,type,opts){
   return {box:h("label",{class:"field"},label,el),get value(){return el.value},set value(v){el.value=v}};
 }
 function edit(coll,obj={},draft){
-  const d=$("dlg"),inputs={},groups=new Map();
-  for(const g of data.guests){if(g.id!==obj.id){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g.name)}}
+  const d=$("dlg"),inputs={};
+  const mates=data.guests.filter(g=>g.id!==obj.id&&obj.group&&g.group===obj.group).map(g=>g.id);
   const isNew=!data[coll].some(x=>x.id===obj.id);
   const title=coll==="settings"?"Eure Eckdaten":isNew?"Neu: "+TITLE[coll]:TITLE[coll]+" bearbeiten";
   const form=h("form",null,h("h2",null,title)),more=h("details",null,h("summary",null,"Mehr Angaben"));
   for(const [k,label,type] of FIELDS[coll]){
     let opts=Array.isArray(type)?type:null;
-    if(type==="group")opts=[["","niemandem"],...[...groups].map(([g,n])=>[g,n.join(" & ")])];
     if(type==="guest")opts=data.guests.map(g=>[g.id,g.name]).sort((a,b)=>a[1].localeCompare(b[1]));
-    const c=control(k,label,type,opts);
+    const c=type==="group"?picker(label,obj.id):control(k,label,type,opts);
     let val=draft?draft[k]:obj[k];
-    if(k==="group"&&!draft)val=groups.has(obj.group)?obj.group:"";
+    if(k==="group"&&!draft)val=mates.join(",");
     if(k==="thanked"&&!draft)val=val?"1":"";
     if(val!=null&&val!=="")c.value=val;
     inputs[k]=c;(coll==="guests"&&MORE.includes(k)?more:form).append(c.box);
@@ -186,13 +217,18 @@ function edit(coll,obj={},draft){
     if(coll==="guests"){
       v.thanked=!!v.thanked;
       const old=data.guests.find(g=>g.id===obj.id);
-      if(!v.group)v.group=old&&!data.guests.some(g=>g.id!==old.id&&g.group===old.group)?old.group:uid();
+      const chosen=data.guests.filter(g=>g.id!==obj.id&&v.group.split(",").includes(g.id));
+      const same=old&&chosen.length===mates.length&&chosen.every(g=>mates.includes(g.id));
+      v.group=same?old.group:uid();
+      var join=same?[]:chosen;
       if(v.rsvp==="nein")v.table="";
       v.at=old?old.at:Date.now();
     }
     if(coll==="rules"&&v.a===v.b){flash("Bitte zwei Personen wählen");return}
     if(!v.id)v.id=uid();
-    close();if(await save(coll,v))flash("Gespeichert");
+    close();let ok=await save(coll,v);
+    if(coll==="guests")for(const g of join)ok=await save("guests",{...g,group:v.group})&&ok;
+    if(ok)flash("Gespeichert");
   };
   editing={coll,obj,inputs};
   d.textContent="";d.append(form);if(!d.open)d.showModal();d.scrollTop=0;
@@ -260,11 +296,14 @@ const VIEWS={
   const n=p=>count(data.guests.filter(g=>g.prio===p)),total=count(data.guests);
   const list=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
   const fill=()=>{list.textContent="";const q=filter.toLowerCase();
-   const groups=new Map();for(const g of [...data.guests].sort((a,b)=>a.at-b.at)){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g)}
+   let letter="";
+   const groups=new Map();for(const g of [...data.guests].sort(byName)){if(!groups.has(g.group))groups.set(g.group,[]);groups.get(g.group).push(g)}
    for(const all of groups.values()){
     if(q&&!all.some(g=>g.name.toLowerCase().includes(q)))continue;
     if(prio&&!all.some(g=>g.prio===prio))continue;
-    list.append(surface(all.map(g=>item("guests",g,g.name,[(REL[g.rel]||REL.sonst)[0],g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(", "),g.prio,avatar(g)))));
+    const first=all[0].name.trim().charAt(0).toLocaleUpperCase("de").normalize("NFD")[0];
+    if(first!==letter){letter=first;list.append(h("h2",{class:"letter"},first))}
+    list.append(surface(all.length>1&&h("div",{class:"together"},"Gehören zusammen"),all.map(g=>item("guests",g,g.name,[(REL[g.rel]||REL.sonst)[0],g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(", "),g.prio,avatar(g)))));
    }
    if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
   };
