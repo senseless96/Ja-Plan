@@ -117,6 +117,14 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 .party .eye{animation:beat .7s ease-in-out infinite}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 @keyframes beat{0%,100%{transform:scale(1)}35%{transform:scale(1.3)}55%{transform:scale(.92)}}}
+.address{color:inherit;text-underline-offset:3px}
+.asked{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.linkchip{display:inline-flex;align-items:center;color:var(--accent);font-weight:600;text-decoration:none}
+.procons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.procon{background:var(--bg);border-radius:14px;padding:10px 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:14.5px}
+.procon b{display:block}
+.procon.contra b{color:var(--accent)}
+.out{opacity:.6}
 </style>
 </head>
 <body>
@@ -127,11 +135,11 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 <nav id="nav" aria-label="Bereiche"></nav>
 <dialog id="dlg"></dialog>
 <script>
-const COLLS=["guests","tasks","costs","vendors","tables","rules","timeline","ideas","settings"];
+const COLLS=["guests","tasks","costs","vendors","tables","rules","timeline","ideas","settings","locations"];
 const data=Object.fromEntries(COLLS.map(c=>[c,[]]));
 const loaded=new Set();
 let meId="",people={};
-let db=null,error="",tab="start",sub={plan:"tasks",tag:"seats"},filter="",prio="",author=null,editing=null;
+let db=null,error="",tab="start",sub={plan:"places",tag:"seats"},filter="",prio="",author=null,editing=null;
 const $=id=>document.getElementById(id);
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -155,6 +163,7 @@ function toast(t){error=t;render();scrollTo(0,0)}
 
 /* ---------- Formular-Dialog ---------- */
 const FIELDS={
+ locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"]],
  guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["plus","Anhang (Erwachsene)","number"],["kids","Kinder","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
@@ -165,7 +174,7 @@ const FIELDS={
  ideas:[["name","Idee zum Abstimmen (Ort, Song, Deko …)"]],
  settings:[["date","Hochzeitstermin","date"],["budget","Gesamtbudget (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"]]
 };
-const TITLE={guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
+const TITLE={locations:"Location",guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
 const MORE=["food","greet","gift","thanked","by"];
 const byName=(a,b)=>a.name.localeCompare(b.name,"de",{sensitivity:"base"});
 function picker(label,selfId){
@@ -205,7 +214,7 @@ function control(k,label,type,opts){
     const box=h("fieldset",{class:"field"},h("legend",null,label),h("div",{class:"wrap"},opts.map(([,t],i)=>h("label",{class:"choice"},radios[i],h("span",null,t)))));
     return {box,get value(){return radios.find(r=>r.checked)?.value??""},set value(v){const r=radios.find(x=>x.value===String(v));if(r)r.checked=true}};
   }
-  const el=opts?h("select",null,opts.map(([v,t])=>h("option",{value:v},t))):type==="area"?h("textarea",{rows:3,maxLength:600}):h("input",{type:type||"text",maxLength:120,required:k==="name",inputMode:type==="number"?"numeric":""});
+  const el=opts?h("select",null,opts.map(([v,t])=>h("option",{value:v},t))):type==="area"?h("textarea",{rows:3,maxLength:600}):h("input",{type:type==="url"?"text":type||"text",maxLength:type==="url"?1000:120,required:k==="name",inputMode:type==="number"?"numeric":""});
   return {box:h("label",{class:"field"},label,el),get value(){return el.value},set value(v){el.value=v}};
 }
 function edit(coll,obj={},draft){
@@ -227,6 +236,22 @@ function edit(coll,obj={},draft){
     inputs[k]=c;(coll==="guests"&&MORE.includes(k)?more:form).append(c.box);
   }
   if(coll==="guests"){more.open=MORE.some(k=>k!=="by"&&inputs[k].value);form.append(more)}
+  if(coll==="locations"){
+    const msg=h("p",{class:"hint",role:"status"});
+    const run=async()=>{
+      const url=webLink(inputs.url.value);
+      if(!url){msg.textContent="Bitte zuerst einen Link einfügen.";return}
+      if(!window.fetchInfo){msg.textContent="Automatisch ausfüllen funktioniert in eurer Server-App. Hier bitte selbst eintragen.";return}
+      msg.textContent="Webseite wird gelesen …";
+      try{
+        const info=await window.fetchInfo(url);let n=0;
+        for(const k of ["name","address","phone","email","capacity"])if(info[k]&&(!inputs[k].value||inputs[k].value==="0")){inputs[k].value=info[k];n++}
+        msg.textContent=n?"Ausgefüllt. Bitte kurz prüfen.":"Nichts Neues gefunden. Bitte selbst eintragen.";
+      }catch{msg.textContent="Die Seite ließ sich nicht lesen. Bitte selbst eintragen."}
+    };
+    inputs.url.box.after(h("button",{type:"button",class:"btn",onclick:run},"Daten von der Seite holen"),msg);
+    inputs.url.box.onchange=()=>{if(!inputs.name.value)run()};
+  }
   const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);flash("Gelöscht")}},"Löschen");
   form.append(h("div",{class:"sheetbar"},del,h("button",{type:"button",class:"btn",onclick:close},"Abbrechen"),h("button",{class:"btn primary grow"},"Speichern")));
   form.onsubmit=async e=>{
@@ -265,11 +290,27 @@ const avatar=g=>{const n=authorName(g.by);return h("span",{class:"avatar",title:
 const bar=(value,max)=>h("div",{class:"bar"},h("i",{style:"width:"+(max?Math.min(100,value/max*100):0)+"%"}));
 const go=(t,k,v)=>{tab=t;if(k)sub[k]=v;render();scrollTo(0,0)};
 
+// Nur echte Web-Links anklickbar machen
+const webLink=u=>{const t=String(u||"").trim();if(!t)return "";const full=/^https?:\/\//i.test(t)?t:/^[\w-]+(\.[\w-]+)+(\/|$)/.test(t)?"https://"+t:"";return full};
+const estimate=l=>(l.rent||0)+(l.perHead||0)*count(coming());
+function placeCard(l){
+  const link=(href,text)=>href&&h("a",{class:"chip linkchip",href,target:"_blank",rel:"noopener noreferrer"},text);
+  const persons=count(coming()),small=l.capacity&&l.capacity<persons;
+  const col=(title,text,cls)=>h("div",{class:"procon "+cls},h("b",null,title),h("span",null,text||"–"));
+  return h("div",{class:"surface pad"+(l.status==="raus"?" out":"")},
+    h("div",{class:"head",style:"margin:0"},h("h2",{class:"grow"},l.name,l.sample&&h("small",{style:"display:inline"}," (Beispiel)")),h("button",{class:"link",onclick:()=>edit("locations",l)},"Bearbeiten")),
+    l.address&&h("a",{class:"address",href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(l.address),target:"_blank",rel:"noopener noreferrer"},l.address),
+    h("div",{class:"wrap"},l.status&&l.status!=="offen"&&h("span",{class:"pill"},{besichtigt:"Besichtigt",gebucht:"Gebucht",raus:"Raus"}[l.status]),l.visit&&h("span",{class:"pill"},"Besichtigung "+day(l.visit)),l.capacity?h("span",{class:"pill"+(small?" hot":"")},(small?"Zu klein: ":"Bis ")+l.capacity+" Personen"):null),
+    (l.rent||l.perHead)?h("small",null,"Geschätzt "+eur(estimate(l))+" bei "+persons+" Personen"):null,
+    h("label",{class:"asked"},h("input",{type:"checkbox",class:"tick",checked:!!l.asked,onchange:async e=>{if(await save("locations",{...l,asked:e.target.checked?"1":""}))flash("Gespeichert")}}),"Angebot angefragt"),
+    (l.pro||l.contra)&&h("div",{class:"procons"},col("Pro",l.pro,"pro"),col("Contra",l.contra,"contra")),
+    h("div",{class:"wrap"},link(webLink(l.offer),"Angebot öffnen"),link(webLink(l.url),"Webseite"),l.phone&&link("tel:"+l.phone.replace(/[^\d+]/g,""),"Anrufen"),l.email&&link("mailto:"+encodeURIComponent(l.email).replace("%40","@"),"E-Mail")));
+}
 function money(){
   const s=settings(),booked=data.vendors.filter(v=>v.status==="gebucht");
   const catering=(s.perHead||0)*count(coming());
   const sum=(l,k)=>l.reduce((a,x)=>a+(x[k]||0),0);
-  return {budget:s.budget||0,catering,planned:catering+sum(booked,"amount")+sum(data.costs,"amount"),paid:sum(booked,"paid")+sum(data.costs,"paid"),booked};
+  return {budget:s.budget||0,catering,planned:catering+data.locations.filter(l=>l.status==="gebucht").reduce((a,l)=>a+estimate(l),0)+sum(booked,"amount")+sum(data.costs,"amount"),paid:sum(booked,"paid")+sum(data.costs,"paid"),booked};
 }
 const byDue=(a,b)=>(a.due||"9999").localeCompare(b.due||"9999");
 function toggleTask(t){return h("div",{class:"line"},h("input",{type:"checkbox",class:"tick",checked:!!t.done,"aria-label":t.name+" erledigt",onchange:async e=>{if(await save("tasks",{...t,done:e.target.checked}))flash(e.target.checked?"Erledigt":"Wieder offen")}}),h("button",{class:"grow",onclick:()=>edit("tasks",t)},h("span",{style:t.done?"text-decoration:line-through;opacity:.6":""},t.name),t.sample&&h("small",{style:"display:inline"}," (Beispiel)"),h("small",null,[day(t.due),{braut:"Braut",braeutigam:"Bräutigam",beide:"Beide"}[t.owner]].filter(Boolean).join(", "))))}
@@ -345,8 +386,12 @@ const VIEWS={
    list];
  },
  plan(){
-  const out=[seg([["tasks","Aufgaben"],["budget","Budget"],["vendors","Dienstleister"]],sub.plan,k=>sub.plan=k)];
-  if(sub.plan==="tasks"){
+  const out=[seg([["places","Locations"],["tasks","Aufgaben"],["budget","Budget"],["vendors","Dienstleister"]],sub.plan,k=>sub.plan=k)];
+  if(sub.plan==="places"){
+   const rank={gebucht:0,besichtigt:1,offen:2,raus:3},list=[...data.locations].sort((a,b)=>(rank[a.status]??2)-(rank[b.status]??2)||byName(a,b));
+   if(!list.length)out.push(empty("Sammelt hier eure Locations: Link einfügen, Angebot abhaken, Pro und Contra notieren."));
+   else out.push(h("p",{class:"hint"},list.length+(list.length===1?" Location, ":" Locations, ")+list.filter(l=>l.asked).length+" angefragt"),list.map(placeCard));
+  }else if(sub.plan==="tasks"){
    const open=data.tasks.filter(t=>!t.done).sort(byDue),done=data.tasks.filter(t=>t.done);
    if(!data.tasks.length)out.push(empty("Noch keine Aufgaben. Mit eingetragenem Termin bekommt die Checkliste auch Fälligkeiten.","Checkliste laden",loadChecklist));
    if(open.length)out.push(surface(open.map(toggleTask)));
@@ -357,6 +402,7 @@ const VIEWS={
     head("Posten"),
     surface(
      h("button",{class:"line",onclick:()=>edit("settings",settings())},h("span",{class:"grow"},"Essen und Getränke",h("small",null,count(coming())+" Personen × "+eur(settings().perHead))),h("span",{class:"pill"},eur(m.catering))),
+     data.locations.filter(l=>l.status==="gebucht").map(l=>item("locations",l,l.name,"gebuchte Location, geschätzt",eur(estimate(l)))),
      m.booked.map(v=>item("vendors",v,v.name,"gebucht, bezahlt "+eur(v.paid),eur(v.amount))),
      data.costs.map(c=>item("costs",c,c.name,"bezahlt "+eur(c.paid),eur(c.amount)))));
   }else{
@@ -430,7 +476,7 @@ function celebrate(){
 }
 function primary(){
   if(tab==="guests")return ["Gast","guests",{rel:"freund",prio:"A",rsvp:"offen"}];
-  if(tab==="plan")return {tasks:["Aufgabe","tasks",{owner:"beide"}],budget:["Kosten","costs",{}],vendors:["Dienstleister","vendors",{status:"idee",cat:"Location"}]}[sub.plan];
+  if(tab==="plan")return {places:["Location","locations",{status:"offen"}],tasks:["Aufgabe","tasks",{owner:"beide"}],budget:["Kosten","costs",{}],vendors:["Dienstleister","vendors",{status:"idee",cat:"Location"}]}[sub.plan];
   if(tab==="tag")return {seats:["Tisch","tables",{seats:8}],time:["Programmpunkt","timeline",{}]}[sub.tag];
   if(tab==="wir")return ["Idee","ideas",{}];
 }
@@ -468,6 +514,7 @@ async function load(){
     render();
   }catch{error="Keine Verbindung zum Server.";render()}
 }
+window.fetchInfo=url=>api("/api/preview","POST",{url});
 db={doc:path=>({
   set:async v=>{await api("/api/data/"+path,"PUT",v);await load()},
   delete:async()=>{await api("/api/data/"+path,"DELETE");await load()}

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { preview } = require('./preview');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -12,7 +13,7 @@ const ROLES = ['admin', 'edit', 'view'];
 
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'ja-plan.db'));
-const COLLS = ['guests', 'tasks', 'costs', 'vendors', 'tables', 'rules', 'timeline', 'ideas', 'settings'];
+const COLLS = ['guests', 'tasks', 'costs', 'vendors', 'tables', 'rules', 'timeline', 'ideas', 'settings', 'locations'];
 db.exec('CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (coll, id))');
 // Gäste aus der ersten Version übernehmen
 if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'guests'").get()) {
@@ -89,7 +90,7 @@ function clean(coll, item) {
   const out = {};
   for (const [k, v] of Object.entries(item).slice(0, 30)) {
     if (k === 'id' || k === '__proto__') continue;
-    if (typeof v === 'string') out[k] = v.slice(0, 600);
+    if (typeof v === 'string') out[k] = v.slice(0, coll === 'locations' ? 1000 : 600);
     else if (typeof v === 'boolean' || Number.isFinite(v)) out[k] = v;
   }
   if (coll === 'guests') {
@@ -205,6 +206,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method !== 'GET' && me.role === 'view') return send(res, 403, 'Nur Lesezugriff');
+
+    if (req.method === 'POST' && url.pathname === '/api/preview') {
+      const body = await readJson(req, 4000);
+      try {
+        return json(200, await preview(String(body?.url ?? '')));
+      } catch {
+        return send(res, 400, 'Die Seite ließ sich nicht lesen.');
+      }
+    }
 
     const m = url.pathname.match(/^\/api\/data\/([a-z]+)\/([A-Za-z0-9_-]{1,40})$/);
     if (m && COLLS.includes(m[1])) {

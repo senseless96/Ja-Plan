@@ -1,7 +1,7 @@
 FROM node:24-alpine
 RUN apk add --no-cache su-exec
 WORKDIR /app
-COPY server.js entrypoint.sh ./
+COPY server.js preview.js entrypoint.sh ./
 COPY public ./public
 RUN chmod +x entrypoint.sh
 ENV DATA_DIR=/data PORT=3000
