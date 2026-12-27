@@ -125,6 +125,19 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 .procon b{display:block}
 .procon.contra b{color:var(--accent)}
 .out{opacity:.6}
+.stars{display:flex}
+.stars button{font-size:30px;line-height:1;width:40px;height:40px;color:var(--line);text-align:center}
+.stars button.on{color:var(--accent)}
+.pill.frei{background:var(--hero);color:var(--heroink)}
+.pill.belegt{text-decoration:line-through;opacity:.7}
+.photos{display:flex;gap:8px;overflow-x:auto}
+.photos button{flex:none}
+.photos img{width:96px;height:96px;object-fit:cover;border-radius:14px;display:block}
+.addphoto{cursor:pointer}
+.big{width:100%;max-height:60vh;object-fit:contain;border-radius:14px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;white-space:pre-line;overflow-wrap:anywhere}
+.compare b{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;color:var(--muted)}
+body.view .addphoto,body.view .sheet .bad{display:none}
 </style>
 </head>
 <body>
@@ -163,7 +176,7 @@ function toast(t){error=t;render();scrollTo(0,0)}
 
 /* ---------- Formular-Dialog ---------- */
 const FIELDS={
- locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"]],
+ locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["perHead","Essen und Getränke pro Person (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"],["d1","Wunschtermin 1","date"],["s1","Termin 1 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d2","Wunschtermin 2","date"],["s2","Termin 2 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d3","Wunschtermin 3","date"],["s3","Termin 3 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],],
  guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["plus","Anhang (Erwachsene)","number"],["kids","Kinder","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
@@ -233,8 +246,9 @@ function edit(coll,obj={},draft){
     if(k==="by"&&!draft&&!data.guests.some(x=>x.id===obj.id))val=meId;
     if(k==="thanked"&&!draft)val=val?"1":"";
     if(val!=null&&val!=="")c.value=val;
-    inputs[k]=c;(coll==="guests"&&MORE.includes(k)?more:form).append(c.box);
+    inputs[k]=c;(coll==="guests"&&MORE.includes(k)||coll==="locations"&&/^[ds][123]$/.test(k)?more:form).append(c.box);
   }
+  if(coll==="locations"){more.firstChild.textContent="Wunschtermine";more.open=!!obj.d1;form.append(more)}
   if(coll==="guests"){more.open=MORE.some(k=>k!=="by"&&inputs[k].value);form.append(more)}
   if(coll==="locations"){
     const msg=h("p",{class:"hint",role:"status"});
@@ -252,7 +266,7 @@ function edit(coll,obj={},draft){
     inputs.url.box.after(h("button",{type:"button",class:"btn",onclick:run},"Daten von der Seite holen"),msg);
     inputs.url.box.onchange=()=>{if(!inputs.name.value)run()};
   }
-  const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);flash("Gelöscht")}},"Löschen");
+  const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);if(coll==="locations"&&photoStore)for(const id of photosOf(obj))photoStore.remove(id).catch(()=>{});flash("Gelöscht")}},"Löschen");
   form.append(h("div",{class:"sheetbar"},del,h("button",{type:"button",class:"btn",onclick:close},"Abbrechen"),h("button",{class:"btn primary grow"},"Speichern")));
   form.onsubmit=async e=>{
     e.preventDefault();
@@ -293,17 +307,68 @@ const go=(t,k,v)=>{tab=t;if(k)sub[k]=v;render();scrollTo(0,0)};
 // Nur echte Web-Links anklickbar machen
 const webLink=u=>{const t=String(u||"").trim();if(!t)return "";const full=/^https?:\/\//i.test(t)?t:/^[\w-]+(\.[\w-]+)+(\/|$)/.test(t)?"https://"+t:"";return full};
 const estimate=l=>(l.rent||0)+(l.perHead||0)*count(coming());
+/* ---------- Sterne, Fotos, Fragen, Vergleich ---------- */
+const QUESTIONS=["Bis wann darf gefeiert werden?","Eigene Getränke oder eigener Caterer möglich?","Was ist der Plan B bei Regen?","Gibt es Übernachtungsmöglichkeiten?","Sind Parkplätze und Anfahrt geklärt?","Ist eine Trauung vor Ort möglich?","Was kostet die Endreinigung oder sonst extra?","Bis wann kann man stornieren?"];
+let photoStore=null;
+const photosOf=l=>String(l.photos||"").split(",").filter(Boolean);
+const latest=l=>data.locations.find(x=>x.id===l.id)||l;
+const answered=l=>QUESTIONS.filter((_,i)=>l["q"+i]).length;
+const wishDates=l=>[1,2,3].filter(i=>l["d"+i]).map(i=>({date:l["d"+i],state:l["s"+i]||""}));
+const stars=l=>h("div",{class:"stars",role:"group","aria-label":"Bewertung"},[1,2,3,4,5].map(n=>h("button",{type:"button",class:n<=(l.stars||0)?"on":"","aria-label":n+(n===1?" Stern":" Sterne"),"aria-pressed":String(n===l.stars),onclick:()=>save("locations",{...latest(l),stars:l.stars===n?0:n})},"★")));
+function sheet(title,...kids){
+  const d=$("dlg");editing=null;d.textContent="";
+  d.append(h("div",{class:"sheet"},h("div",{class:"head",style:"margin:0"},h("h2",null,title),h("button",{class:"link",onclick:()=>d.close()},"Schließen")),...kids));
+  if(!d.open)d.showModal();d.scrollTop=0;
+}
+function questions(l){
+  const inputs=QUESTIONS.map((q,i)=>h("input",{type:"text",maxLength:500,value:l["q"+i]||""}));
+  sheet("Fragen an "+l.name,QUESTIONS.map((q,i)=>h("label",{class:"field"},q,inputs[i])),h("div",{class:"sheetbar"},h("button",{class:"btn primary grow",onclick:async()=>{
+    const v={...latest(l)};inputs.forEach((e,i)=>v["q"+i]=e.value.trim());close();if(await save("locations",v))flash("Gespeichert");
+  }},"Antworten speichern")));
+}
+async function shrink(file){
+  const img=await createImageBitmap(file),f=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=h("canvas",{width:Math.round(img.width*f),height:Math.round(img.height*f)});
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("Bild")),"image/jpeg",.82));
+}
+async function addPhoto(l,input){
+  const file=input.files[0];input.value="";if(!file)return;
+  if(photosOf(latest(l)).length>=12){flash("Höchstens 12 Fotos pro Location");return}
+  flash("Foto wird hochgeladen …");
+  try{const id=await photoStore.upload(await shrink(file));if(await save("locations",{...latest(l),photos:[...photosOf(latest(l)),id].join(",")}))flash("Foto gespeichert")}
+  catch{flash("Das Foto ließ sich nicht hochladen")}
+}
+function showPhoto(l,id){
+  sheet(l.name,h("img",{class:"big",src:photoStore.url(id),alt:"Foto von "+l.name}),h("button",{class:"btn bad",onclick:async e=>{
+    if(e.target.textContent==="Foto löschen"){e.target.textContent="Wirklich löschen?";return}
+    close();if(await save("locations",{...latest(l),photos:photosOf(latest(l)).filter(x=>x!==id).join(",")})){try{await photoStore.remove(id)}catch{}flash("Gelöscht")}
+  }},"Foto löschen"));
+}
+function compare(){
+  const list=[...data.locations].sort((a,b)=>(b.stars||0)-(a.stars||0)),table=h("div",{class:"compare"});
+  const pick=i=>h("select",{"aria-label":"Location "+(i+1),onchange:()=>fill()},list.map(l=>h("option",{value:l.id},l.name)));
+  const a=pick(0),b=pick(1);b.value=list[1].id;
+  const ROWS=[["Bewertung",l=>l.stars?"★".repeat(l.stars):""],["Angebot",l=>l.asked?"Angefragt":"Noch nicht"],["Plätze",l=>l.capacity||""],["Miete",l=>l.rent?eur(l.rent):""],["Pro Person",l=>l.perHead?eur(l.perHead):""],["Geschätzt gesamt",l=>l.rent||l.perHead?eur(estimate(l)):""],["Wunschtermine",l=>wishDates(l).map(w=>day(w.date)+(w.state?" "+w.state:"")).join("\n")],...QUESTIONS.map((q,i)=>[q,l=>l["q"+i]||""]),["Pro",l=>l.pro||""],["Contra",l=>l.contra||""]];
+  const fill=()=>{const two=[a,b].map(s=>list.find(l=>l.id===s.value));table.textContent="";
+    for(const [t,f] of ROWS){const v=two.map(f);if(v.every(x=>!x))continue;table.append(h("b",null,t),...v.map(x=>h("span",null,String(x||"–"))))}};
+  fill();sheet("Vergleichen",h("div",{class:"compare"},a,b),table);
+}
 function placeCard(l){
   const link=(href,text)=>href&&h("a",{class:"chip linkchip",href,target:"_blank",rel:"noopener noreferrer"},text);
   const persons=count(coming()),small=l.capacity&&l.capacity<persons;
   const col=(title,text,cls)=>h("div",{class:"procon "+cls},h("b",null,title),h("span",null,text||"–"));
   return h("div",{class:"surface pad"+(l.status==="raus"?" out":"")},
     h("div",{class:"head",style:"margin:0"},h("h2",{class:"grow"},l.name,l.sample&&h("small",{style:"display:inline"}," (Beispiel)")),h("button",{class:"link",onclick:()=>edit("locations",l)},"Bearbeiten")),
+    stars(l),
     l.address&&h("a",{class:"address",href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(l.address),target:"_blank",rel:"noopener noreferrer"},l.address),
     h("div",{class:"wrap"},l.status&&l.status!=="offen"&&h("span",{class:"pill"},{besichtigt:"Besichtigt",gebucht:"Gebucht",raus:"Raus"}[l.status]),l.visit&&h("span",{class:"pill"},"Besichtigung "+day(l.visit)),l.capacity?h("span",{class:"pill"+(small?" hot":"")},(small?"Zu klein: ":"Bis ")+l.capacity+" Personen"):null),
     (l.rent||l.perHead)?h("small",null,"Geschätzt "+eur(estimate(l))+" bei "+persons+" Personen"):null,
     h("label",{class:"asked"},h("input",{type:"checkbox",class:"tick",checked:!!l.asked,onchange:async e=>{if(await save("locations",{...l,asked:e.target.checked?"1":""}))flash("Gespeichert")}}),"Angebot angefragt"),
     (l.pro||l.contra)&&h("div",{class:"procons"},col("Pro",l.pro,"pro"),col("Contra",l.contra,"contra")),
+    wishDates(l).length?h("div",{class:"wrap"},wishDates(l).map(w=>h("span",{class:"pill "+w.state},day(w.date)+(w.state?": "+w.state:"")))):null,
+    photosOf(l).length&&photoStore?h("div",{class:"photos"},photosOf(l).map(id=>h("button",{"aria-label":"Foto ansehen",onclick:()=>showPhoto(l,id)},h("img",{src:photoStore.url(id),alt:"",loading:"lazy"})))):null,
+    h("div",{class:"wrap"},h("button",{class:"chip",onclick:()=>questions(l)},"Fragen "+answered(l)+"/"+QUESTIONS.length),photoStore&&h("label",{class:"chip linkchip addphoto"},"+ Foto",h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>addPhoto(l,e.target)}))),
     h("div",{class:"wrap"},link(webLink(l.offer),"Angebot öffnen"),link(webLink(l.url),"Webseite"),l.phone&&link("tel:"+l.phone.replace(/[^\d+]/g,""),"Anrufen"),l.email&&link("mailto:"+encodeURIComponent(l.email).replace("%40","@"),"E-Mail")));
 }
 function money(){
@@ -388,9 +453,9 @@ const VIEWS={
  plan(){
   const out=[seg([["places","Locations"],["tasks","Aufgaben"],["budget","Budget"],["vendors","Dienstleister"]],sub.plan,k=>sub.plan=k)];
   if(sub.plan==="places"){
-   const rank={gebucht:0,besichtigt:1,offen:2,raus:3},list=[...data.locations].sort((a,b)=>(rank[a.status]??2)-(rank[b.status]??2)||byName(a,b));
+   const rank={gebucht:0,besichtigt:1,offen:2,raus:3},list=[...data.locations].sort((a,b)=>(rank[a.status]??2)-(rank[b.status]??2)||(b.stars||0)-(a.stars||0)||byName(a,b));
    if(!list.length)out.push(empty("Sammelt hier eure Locations: Link einfügen, Angebot abhaken, Pro und Contra notieren."));
-   else out.push(h("p",{class:"hint"},list.length+(list.length===1?" Location, ":" Locations, ")+list.filter(l=>l.asked).length+" angefragt"),list.map(placeCard));
+   else out.push(h("p",{class:"hint"},list.length+(list.length===1?" Location, ":" Locations, ")+list.filter(l=>l.asked).length+" angefragt"),list.length>1&&h("button",{class:"btn",onclick:compare},"Zwei vergleichen"),list.map(placeCard));
   }else if(sub.plan==="tasks"){
    const open=data.tasks.filter(t=>!t.done).sort(byDue),done=data.tasks.filter(t=>t.done);
    if(!data.tasks.length)out.push(empty("Noch keine Aufgaben. Mit eingetragenem Termin bekommt die Checkliste auch Fälligkeiten.","Checkliste laden",loadChecklist));
@@ -514,6 +579,11 @@ async function load(){
     render();
   }catch{error="Keine Verbindung zum Server.";render()}
 }
+photoStore={
+  upload:async blob=>{const r=await fetch("/api/photos",{method:"POST",headers:{"X-Ja-Plan":"1","Content-Type":"image/jpeg"},body:blob});if(!r.ok)throw new Error(r.status);return (await r.json()).id},
+  url:id=>"/photos/"+encodeURIComponent(id),
+  remove:id=>api("/api/photos/"+encodeURIComponent(id),"DELETE")
+};
 window.fetchInfo=url=>api("/api/preview","POST",{url});
 db={doc:path=>({
   set:async v=>{await api("/api/data/"+path,"PUT",v);await load()},

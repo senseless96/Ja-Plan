@@ -205,7 +205,36 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    const image = url.pathname.match(/^\/photos\/([a-f0-9-]{36})$/);
+    if (req.method === 'GET' && image) {
+      const file = path.join(DATA, 'photos', `${image[1]}.jpg`);
+      if (!fs.existsSync(file)) return send(res, 404, 'Nicht gefunden');
+      return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': 'private, max-age=86400' });
+    }
+
     if (req.method !== 'GET' && me.role === 'view') return send(res, 403, 'Nur Lesezugriff');
+
+    const photos = path.join(DATA, 'photos');
+    const photo = url.pathname.match(/^\/(?:api\/)?photos\/([a-f0-9-]{36})$/);
+    if (req.method === 'POST' && url.pathname === '/api/photos') {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > 3_000_000) return send(res, 413, 'Foto zu groß');
+        chunks.push(c);
+      }
+      const body = Buffer.concat(chunks);
+      if (body[0] !== 0xff || body[1] !== 0xd8 || body[2] !== 0xff) return send(res, 400, 'Nur JPEG-Fotos');
+      const id = crypto.randomUUID();
+      fs.mkdirSync(photos, { recursive: true });
+      fs.writeFileSync(path.join(photos, `${id}.jpg`), body);
+      return json(200, { id });
+    }
+    if (photo && req.method === 'DELETE') {
+      fs.rmSync(path.join(photos, `${photo[1]}.jpg`), { force: true });
+      return send(res, 204);
+    }
 
     if (req.method === 'POST' && url.pathname === '/api/preview') {
       const body = await readJson(req, 4000);
