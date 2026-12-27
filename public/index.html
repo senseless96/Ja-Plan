@@ -137,7 +137,8 @@ function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const eur=n=>Math.round(n||0).toLocaleString("de-DE")+" €";
 const day=s=>s?new Date(s+"T12:00").toLocaleDateString("de-DE"):"";
-const heads=g=>1+(g.kids||0);
+const heads=g=>1+(g.plus||0)+(g.kids||0);
+const extras=g=>[g.plus?"+"+g.plus+" Anhang":"",g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):""].filter(Boolean);
 const count=list=>list.reduce((s,g)=>s+heads(g),0);
 const settings=()=>data.settings.find(s=>s.id==="main")||{id:"main"};
 let who="braut";
@@ -154,7 +155,7 @@ function toast(t){error=t;render();scrollTo(0,0)}
 
 /* ---------- Formular-Dialog ---------- */
 const FIELDS={
- guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["kids","Kinder als Begleitung (Anzahl)","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
+ guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["plus","Anhang (Erwachsene)","number"],["kids","Kinder","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
  vendors:[["name","Name"],["cat","Kategorie",["Location","Catering","Fotografie","Musik","Floristik","Kleidung","Sonstiges"].map(x=>[x,x])],["status","Status",[["idee","Idee"],["angefragt","Angefragt"],["angebot","Angebot liegt vor"],["gebucht","Gebucht"]]],["amount","Preis (€)","number"],["paid","Anzahlung bezahlt (€)","number"],["due","Nächste Zahlung am","date"],["note","Kontakt und Notizen","area"]],
@@ -193,9 +194,9 @@ function picker(label,selfId){
 const authorName=id=>people[id]||"";
 const initials=name=>{const w=name.split(/[\s._-]+/).filter(Boolean);return (w.length>1?w[0][0]+w[1][0]:name.slice(0,2)).toUpperCase()};
 function control(k,label,type,opts){
-  if(k==="kids"){
+  if(k==="kids"||k==="plus"){
     let n=0;const out=h("output",null,"0"),set=v=>{n=Math.max(0,Math.min(15,Number(v)||0));out.textContent=n};
-    const box=h("fieldset",{class:"field"},h("legend",null,"Kinder als Begleitung"),h("div",{class:"step"},h("button",{type:"button","aria-label":"Ein Kind weniger",onclick:()=>set(n-1)},"−"),out,h("button",{type:"button","aria-label":"Ein Kind mehr",onclick:()=>set(n+1)},"+")));
+    const box=h("fieldset",{class:"field"},h("legend",null,label),h("div",{class:"step"},h("button",{type:"button","aria-label":label+": einer weniger",onclick:()=>set(n-1)},"−"),out,h("button",{type:"button","aria-label":label+": einer mehr",onclick:()=>set(n+1)},"+")));
     return {box,get value(){return String(n)},set value(v){set(v)}};
   }
   if(Array.isArray(type)&&type.length<=7){
@@ -326,17 +327,17 @@ const VIEWS={
     list.append(h("h2",{class:"category"},h("i",{style:"background:"+color}),title,h("small",null,count(part)+(count(part)===1?" Person":" Personen"))),
      surface(part.map(g=>{
       const mates=data.guests.filter(x=>x.id!==g.id&&x.group===g.group).sort(byName).map(x=>x.name);
-      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",g.kids?g.kids+(g.kids===1?" Kind":" Kinder"):"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
+      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",...extras(g),g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
      })));
    }
-   if((author!==null||prio)&&shown.length)list.prepend(h("p",{class:"hint"},count(shown)+(count(shown)===1?" Person":" Personen")+" in dieser Auswahl, inklusive Kinder"));
+   if((author!==null||prio)&&shown.length)list.prepend(h("p",{class:"hint"},count(shown)+(count(shown)===1?" Person":" Personen")+" in dieser Auswahl, inklusive Anhang und Kinder"));
    if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
   };
   fill();
   return [
    h("div",{class:"surface pad"},h("h2",null,total+" Personen"),
      h("div",{class:"bar","aria-hidden":"true"},[["A",1],["B",.6],["C",.3]].map(([p,o])=>h("i",{style:"width:"+(total?n(p)/total*100:0)+"%;opacity:"+o}))),
-     h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Kinder")),
+     h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Anhang und Kinder")),
    h("input",{id:"q",type:"search",placeholder:"Name suchen","aria-label":"Gäste suchen",value:filter,oninput:e=>{filter=e.target.value;fill()}}),
    seg([["","Alle"],["A","A"],["B","B"],["C","C"]],prio,k=>prio=k),
    authors.some(Boolean)&&h("div",{class:"wrap",role:"group","aria-label":"Eingetragen von"},[[null,"Von allen"],...authors.map(id=>[id,id?"Von "+(authorName(id)||"jemandem"):"Unbekannt"])].map(([id,t])=>h("button",{class:"chip","aria-pressed":String(author===id),onclick:()=>{author=id;render()}},t))),
@@ -378,7 +379,7 @@ const VIEWS={
     out.push(h("div",{class:"surface pad"},h("div",{class:"head",style:"margin:0"},h("h2",{class:"grow"},t.name,t.sample&&h("small",{style:"display:inline"}," (Beispiel)")),h("button",{class:"link",onclick:()=>edit("tables",t)},"Ändern")),
      bar(n,t.seats),h("small",{class:n>t.seats?"bad":""},n+" von "+t.seats+" Plätzen belegt"),
      clash.map(c=>h("small",{class:"bad"},c+" sollen nicht zusammensitzen.")),
-     at.length>0&&h("div",{class:"wrap"},at.map(g=>h("button",{class:"chip","aria-label":g.name+" vom Tisch nehmen",onclick:()=>save("guests",{...g,table:""})},g.name+(g.kids?" +"+g.kids:"")+"  ×"))),
+     at.length>0&&h("div",{class:"wrap"},at.map(g=>h("button",{class:"chip","aria-label":g.name+" vom Tisch nehmen",onclick:()=>save("guests",{...g,table:""})},g.name+(heads(g)>1?" +"+(heads(g)-1):"")+"  ×"))),
      free.length>0&&h("select",{"aria-label":"Gast an "+t.name+" setzen",onchange:async e=>{const g=free.find(x=>x.id===e.target.value);if(!g)return;for(const m of free.filter(x=>x.group===g.group))await save("guests",{...m,table:t.id})}},h("option",{value:""},"Gast dazusetzen"),[...free].sort((a,b)=>a.name.localeCompare(b.name)).map(g=>h("option",{value:g.id},g.name)))));
    }
    const nm=i=>data.guests.find(g=>g.id===i)?.name||"?";
