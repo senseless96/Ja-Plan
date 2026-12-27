@@ -138,6 +138,8 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;white-space:pre-line;overflow-wrap:anywhere}
 .compare b{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;color:var(--muted)}
 body.view .addphoto,body.view .sheet .bad{display:none}
+.iban{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;user-select:all;overflow-wrap:anywhere}
+body.view .surface .head .link{display:none}
 </style>
 </head>
 <body>
@@ -378,6 +380,36 @@ function placeCard(l){
     h("div",{class:"wrap"},h("button",{class:"chip",onclick:()=>questions(l)},"Fragen "+answered(l)+"/"+QUESTIONS.length),photoStore&&h("label",{class:"chip linkchip addphoto"},"+ Foto",h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>addPhoto(l,e.target)}))),
     h("div",{class:"wrap"},link(webLink(l.offer),"Angebot öffnen"),link(webLink(l.url),"Webseite"),l.phone&&link("tel:"+l.phone.replace(/[^\d+]/g,""),"Anrufen"),l.email&&link("mailto:"+encodeURIComponent(l.email).replace("%40","@"),"E-Mail")));
 }
+/* ---------- Hochzeitskonto ---------- */
+const bank=()=>data.settings.find(s=>s.id==="konto")||{id:"konto"};
+const grouped=v=>String(v||"").replace(/(.{4})/g,"$1 ").trim();
+// Prüfziffer nach ISO 13616, fängt Tippfehler ab
+function ibanOk(v){
+  if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)||v.startsWith("DE")&&v.length!==22)return false;
+  let rest=0;for(const c of v.slice(4)+v.slice(0,4))for(const d of String(parseInt(c,36)))rest=(rest*10+Number(d))%97;
+  return rest===1;
+}
+async function copy(text){
+  try{await navigator.clipboard.writeText(text)}
+  catch{ // ohne HTTPS gibt es keine Zwischenablage-Schnittstelle
+    const t=h("textarea",{value:text,style:"position:fixed;opacity:0"});document.body.append(t);t.select();
+    const ok=document.execCommand("copy");t.remove();if(!ok){flash("Bitte die IBAN lange antippen und kopieren");return}
+  }
+  flash("IBAN kopiert");
+}
+function editBank(){
+  const k=bank(),holder=h("input",{type:"text",maxLength:120,value:k.holder||""}),iban=h("input",{type:"text",maxLength:42,autocapitalize:"characters",autocomplete:"off",spellcheck:false,value:grouped(k.iban)}),msg=h("p",{class:"hint bad",role:"alert"});
+  sheet("Hochzeitskonto",h("label",{class:"field"},"Kontoinhaber",holder),h("label",{class:"field"},"IBAN",iban),msg,h("button",{class:"btn primary",onclick:async()=>{
+    const v=iban.value.replace(/\s/g,"").toUpperCase();
+    if(v&&!ibanOk(v)){msg.textContent="Die IBAN stimmt nicht. Bitte prüft die Zeichen.";return}
+    close();if(await save("settings",{id:"konto",holder:holder.value.trim(),iban:v}))flash("Gespeichert");
+  }},"Speichern"));
+}
+function bankCard(){
+  const k=bank();
+  return h("div",{class:"surface pad"},h("div",{class:"head",style:"margin:0"},h("h2",null,"Hochzeitskonto"),h("button",{class:"link",onclick:editBank},k.iban?"Ändern":"IBAN hinterlegen")),
+    k.iban&&[k.holder&&h("span",null,k.holder),h("span",{class:"iban"},grouped(k.iban)),h("button",{class:"btn",onclick:()=>copy(k.iban)},"IBAN kopieren")]);
+}
 function money(){
   const s=settings(),booked=data.vendors.filter(v=>v.status==="gebucht");
   // Hat die gebuchte Location eigene Preise, zählen die Eckdaten nicht zusätzlich
@@ -473,6 +505,7 @@ const VIEWS={
   }else if(sub.plan==="budget"){
    const m=money(),over=m.budget&&m.planned>m.budget;
    out.push(h("button",{class:"surface pad",onclick:()=>edit("settings",settings())},h("span",{class:"num",style:"font-size:40px"},eur(m.planned)),h("span",null,m.budget?"verplant von "+eur(m.budget):"verplant. Antippen, um ein Budget festzulegen."),m.budget?bar(m.planned,m.budget):null,h("small",{class:over?"bad":""},over?eur(m.planned-m.budget)+" über dem Budget":"Davon schon bezahlt: "+eur(m.paid))),
+    bankCard(),
     head("Posten"),
     surface(
      !m.covered&&[["Essen",foodPrice(settings()),m.food],["Getränke",settings().drinks||0,m.drinks]].map(([t,price,total])=>h("button",{class:"line",onclick:()=>edit("settings",settings())},h("span",{class:"grow"},t,h("small",null,count(coming())+" Personen × "+eur(price))),h("span",{class:"pill"},eur(total)))),
