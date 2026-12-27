@@ -451,10 +451,10 @@ const VIEWS={
    h("div",{class:"duo"},
      h("button",{class:"surface",onclick:()=>go("guests")},h("span",{class:"num"},String(all)),h("small",null,yes?"Gäste, "+yes+" zugesagt":"Gäste auf der Liste")),
      h("button",{class:"surface",onclick:()=>go("plan","plan","budget")},h("span",{class:"num"+(m.budget&&m.planned>m.budget?" bad":"")},m.budget?eur(m.budget-m.planned):eur(m.planned)),h("small",null,m.budget?"vom Budget frei":"verplant"))),
+   h("div",{style:"margin-top:12px"},bankCard()),
    head("Als Nächstes",data.tasks.length?"Alle Aufgaben":null,()=>go("plan","plan","tasks")),
    !data.tasks.length?empty("Startet mit den zehn wichtigsten Aufgaben auf dem Weg zur Hochzeit.","Checkliste laden",loadChecklist)
      :open.length?surface(open.slice(0,3).map(toggleTask)):empty("Alles erledigt. Zeit zum Anstoßen."),
-   h("p",{class:"hint",style:"margin-top:16px"},"Das ist ein Prototyp. Zusagen durch Gäste, QR-Codes, Fotoalbum und die Ansicht für Trauzeugen folgen."),
    h("button",{class:"link",onclick:hasSample?clearSamples:samples},hasSample?"Alle Beispiele entfernen":"Mit Beispielen ausprobieren")
   ];
  },
