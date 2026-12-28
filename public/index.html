@@ -148,6 +148,8 @@ body.view .surface .head .link{display:none}
 .dots button{width:32px;height:28px;background:none;border:0;padding:0;display:grid;place-items:center}
 .dots button::before{content:"";width:8px;height:8px;border-radius:8px;background:currentColor;opacity:.25}
 .dots i{position:absolute;left:0;top:10px;height:8px;border-radius:8px;background:#C2255C;pointer-events:none}
+body.view .choose{display:none}
+.sheet .line{cursor:pointer}
 </style>
 </head>
 <body>
@@ -476,6 +478,57 @@ function countdown(s){
   requestAnimationFrame(()=>{track.scrollLeft=slide*step()});
   return h("div",null,track,h("div",{class:"dots"},dots,pill));
 }
+/* ---------- Standesamt-Liste ---------- */
+let guestList="all";
+const civilMax=()=>data.settings.find(s=>s.id==="civil")?.max||0;
+const civilGuests=()=>data.guests.filter(g=>g.civil).sort(byName);
+const persons=n=>n+(n===1?" Person":" Personen");
+function editCivilMax(){
+  const input=h("input",{type:"number",inputmode:"numeric",min:1,max:500,value:civilMax()||""});
+  sheet("Plätze im Standesamt",h("label",{class:"field"},"Höchstens so viele Personen (ohne euch beide)",input),h("button",{class:"btn primary",onclick:async()=>{
+    const max=Math.min(500,Math.max(0,Math.round(Number(input.value)||0)));
+    if(!max){input.focus();return}
+    close();if(await save("settings",{id:"civil",max}))flash("Gespeichert");
+  }},"Speichern"));
+}
+function pickCivil(){
+  const chosen=new Set(civilGuests().map(g=>g.id)),max=civilMax();
+  const used=()=>count(data.guests.filter(g=>chosen.has(g.id)));
+  const status=h("p",{class:"hint",role:"status"}),rows=h("div",{class:"surface list"});
+  const tell=warn=>{status.className="hint"+(warn?" bad":"");status.textContent=warn||used()+" von "+max+" Plätzen belegt"};
+  const search=h("input",{type:"search",placeholder:"Name suchen","aria-label":"Gäste suchen",oninput:()=>draw()});
+  const draw=()=>{
+    rows.textContent="";
+    const q=search.value.toLowerCase();
+    for(const g of data.guests.filter(g=>g.name.toLowerCase().includes(q)&&(g.rsvp!=="nein"||g.civil)).sort(byName)){
+      const box=h("input",{type:"checkbox",class:"tick",checked:chosen.has(g.id),onchange:async()=>{
+        if(box.checked){
+          const free=max-used();
+          if(heads(g)>free){box.checked=false;tell("Kein Platz mehr für "+g.name+": "+persons(heads(g))+", frei sind "+Math.max(0,free)+".");return}
+          chosen.add(g.id);
+        }else chosen.delete(g.id);
+        tell();
+        const now=data.guests.find(x=>x.id===g.id)||g;
+        if(!await save("guests",{...now,civil:box.checked})){box.checked=!box.checked;box.checked?chosen.add(g.id):chosen.delete(g.id);tell("Speichern hat nicht geklappt.")}
+      }});
+      rows.append(h("label",{class:"line"},box,h("span",{class:"grow"},g.name,h("small",null,[persons(heads(g)),...extras(g)].join(" · ")))));
+    }
+    if(!rows.childElementCount)rows.append(h("p",{style:"padding:14px"},"Niemand gefunden."));
+  };
+  draw();tell();
+  sheet("Wer kommt mit zum Standesamt?",search,status,rows,h("button",{class:"btn primary",onclick:close},"Fertig"));
+}
+function civilView(){
+  const max=civilMax(),list=civilGuests(),used=count(list);
+  if(!max)return [empty("Legt zuerst fest, wie viele Personen mit ins Standesamt dürfen.","Anzahl festlegen",editCivilMax)];
+  return [
+   h("div",{class:"surface pad"},h("div",{class:"head",style:"margin:0"},h("h2",null,used+" von "+max+" Plätzen"),h("button",{class:"link",onclick:editCivilMax},"Ändern")),
+     bar(used,max),h("small",{class:used>max?"bad":""},used>max?persons(used-max)+" zu viel":used===max?"Alle Plätze sind vergeben":(max-used)+" frei"),h("small",null,"Mit Anhang und Kindern, ohne euch beide")),
+   list.length?surface(list.map(g=>item("guests",g,g.name,extras(g).join(" · "),heads(g)>1?persons(heads(g)):"",avatar(g))))
+     :h("p",{class:"hint"},"Noch niemand ausgewählt."),
+   h("button",{class:"btn primary choose",onclick:pickCivil},"Gäste auswählen")
+  ];
+}
 const VIEWS={
  start(){
   const s=settings(),m=money(),open=data.tasks.filter(t=>!t.done).sort(byDue);
@@ -494,6 +547,8 @@ const VIEWS={
   ];
  },
  guests(){
+  const switcher=seg([["all","Alle Gäste"],["civil","Standesamt"]],guestList,k=>guestList=k);
+  if(guestList==="civil")return [switcher,...civilView()];
   // Filter nach eintragender Person; null = alle, "" = unbekannt
   const authors=[...new Set(data.guests.map(g=>g.by||""))].sort((a,b)=>(a==="")-(b==="")||authorName(a).localeCompare(authorName(b),"de"));
   if(author!==null&&!authors.includes(author))author=null;
@@ -509,7 +564,7 @@ const VIEWS={
     list.append(h("h2",{class:"category"},h("i",{style:"background:"+color}),title,h("small",null,count(part)+(count(part)===1?" Person":" Personen"))),
      surface(part.map(g=>{
       const mates=data.guests.filter(x=>x.id!==g.id&&x.group===g.group).sort(byName).map(x=>x.name);
-      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",...extras(g),g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
+      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",...extras(g),g.civil?"Standesamt":"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
      })));
    }
    if((author!==null||prio)&&shown.length)list.prepend(h("p",{class:"hint"},count(shown)+(count(shown)===1?" Person":" Personen")+" in dieser Auswahl, inklusive Anhang und Kinder"));
@@ -517,6 +572,7 @@ const VIEWS={
   };
   fill();
   return [
+   switcher,
    h("div",{class:"surface pad"},h("h2",null,total+" Personen"),
      h("div",{class:"bar","aria-hidden":"true"},[["A",1],["B",.6],["C",.3]].map(([p,o])=>h("i",{style:"width:"+(total?n(p)/total*100:0)+"%;opacity:"+o}))),
      h("small",null,"A: "+n("A")+", B: "+n("B")+", C: "+n("C")+", inklusive Anhang und Kinder")),
@@ -617,7 +673,7 @@ function celebrate(){
   document.body.append(party);setTimeout(()=>party.remove(),3200);
 }
 function primary(){
-  if(tab==="guests")return ["Gast","guests",{rel:"freund",prio:"A",rsvp:"offen"}];
+  if(tab==="guests"&&guestList==="all")return ["Gast","guests",{rel:"freund",prio:"A",rsvp:"offen"}];
   if(tab==="plan")return {places:["Location","locations",{status:"offen"}],tasks:["Aufgabe","tasks",{owner:"beide"}],budget:["Kosten","costs",{}],vendors:["Dienstleister","vendors",{status:"idee",cat:"Location"}]}[sub.plan];
   if(tab==="tag")return {seats:["Tisch","tables",{seats:8}],time:["Programmpunkt","timeline",{}]}[sub.tag];
   if(tab==="wir")return ["Idee","ideas",{}];
