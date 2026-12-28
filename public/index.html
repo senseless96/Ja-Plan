@@ -187,12 +187,13 @@ async function remove(coll,id){try{await db.doc(coll+"/"+id).delete()}catch{toas
 function toast(t){error=t;render();scrollTo(0,0)}
 
 /* ---------- Formular-Dialog ---------- */
+const CATS=["Location","Catering","Fotografie","Musik","Floristik","Haare","Make-Up","Nägel","Sonstiges"];
 const FIELDS={
  locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["food","Essen pro Person (€)","number"],["drinks","Getränkepauschale Erwachsene (€)","number"],["drinksChild","Getränkepauschale Kinder (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"],["d1","Wunschtermin 1","date"],["s1","Termin 1 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d2","Wunschtermin 2","date"],["s2","Termin 2 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d3","Wunschtermin 3","date"],["s3","Termin 3 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],],
  guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["plus","Anhang (Erwachsene)","number"],["kids","Kinder","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
- vendors:[["name","Name"],["cat","Kategorie",["Location","Catering","Fotografie","Musik","Floristik","Kleidung","Sonstiges"].map(x=>[x,x])],["status","Status",[["idee","Idee"],["angefragt","Angefragt"],["angebot","Angebot liegt vor"],["gebucht","Gebucht"]]],["amount","Preis (€)","number"],["paid","Anzahlung bezahlt (€)","number"],["due","Nächste Zahlung am","date"],["note","Kontakt und Notizen","area"]],
+ vendors:[["name","Name"],["cat","Kategorie",CATS.map(x=>[x,x])],["catOther","Was genau?"],["status","Status",[["idee","Idee"],["angefragt","Angefragt"],["angebot","Angebot liegt vor"],["gebucht","Gebucht"]]],["amount","Preis (€)","number"],["paid","Anzahlung bezahlt (€)","number"],["due","Nächste Zahlung am","date"],["note","Kontakt und Notizen","area"]],
  tables:[["name","Tischname"],["seats","Plätze","number"]],
  rules:[["a","Nicht an denselben Tisch: Person 1","guest"],["b","Person 2","guest"]],
  timeline:[["time","Uhrzeit","time"],["name","Programmpunkt"],["owner","Wer kümmert sich"]],
@@ -259,6 +260,12 @@ function edit(coll,obj={},draft){
     if(k==="thanked"&&!draft)val=val?"1":"";
     if(val!=null&&val!=="")c.value=val;
     inputs[k]=c;(coll==="guests"&&MORE.includes(k)||coll==="locations"&&/^[ds][123]$/.test(k)?more:form).append(c.box);
+  }
+  if(coll==="vendors"){
+    // Frühere Kategorien (z. B. Kleidung) bleiben als eigener Text erhalten
+    if(!draft&&obj.cat&&!CATS.includes(obj.cat)){inputs.cat.value="Sonstiges";inputs.catOther.value=obj.cat}
+    const toggle=()=>inputs.catOther.box.hidden=inputs.cat.value!=="Sonstiges";
+    inputs.cat.box.addEventListener("change",toggle);toggle();
   }
   if(coll==="locations"){more.firstChild.textContent="Wunschtermine";more.open=!!obj.d1;form.append(more)}
   if(coll==="guests"){more.open=MORE.some(k=>k!=="by"&&inputs[k].value);form.append(more)}
@@ -606,7 +613,7 @@ const VIEWS={
   }else{
    const ST={gebucht:"Gebucht",angebot:"Angebot",angefragt:"Angefragt",idee:"Idee"};
    if(!data.vendors.length)out.push(empty("Sammelt hier Locations, Fotografen und Musik, samt Angeboten und Zahlungsterminen."));
-   for(const [k,t] of Object.entries(ST)){const l=data.vendors.filter(v=>v.status===k);if(l.length)out.push(head(t),surface(l.map(v=>item("vendors",v,v.name,[v.cat,v.due?"Zahlung am "+day(v.due):""].filter(Boolean).join(", "),v.amount?eur(v.amount):""))))}
+   for(const [k,t] of Object.entries(ST)){const l=data.vendors.filter(v=>v.status===k);if(l.length)out.push(head(t),surface(l.map(v=>item("vendors",v,v.name,[v.cat==="Sonstiges"&&v.catOther||v.cat,v.due?"Zahlung am "+day(v.due):""].filter(Boolean).join(", "),v.amount?eur(v.amount):""))))}
   }
   return out;
  },
