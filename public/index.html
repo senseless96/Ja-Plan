@@ -140,14 +140,14 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 body.view .addphoto,body.view .sheet .bad{display:none}
 .iban{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;user-select:all;overflow-wrap:anywhere}
 body.view .surface .head .link{display:none}
-.slides{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:28px}
+.slides{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:28px}
 .slides::-webkit-scrollbar{display:none}
 .slides .hero{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:190px;text-align:left}
 .slides .hero strong,.slides .hero .num,.slides .hero p{position:relative;z-index:1}
-.dots{display:flex;justify-content:center}
+.dots{display:flex;width:64px;margin:0 auto;position:relative}
 .dots button{width:32px;height:28px;background:none;border:0;padding:0;display:grid;place-items:center}
 .dots button::before{content:"";width:8px;height:8px;border-radius:8px;background:currentColor;opacity:.25}
-.dots button[aria-pressed=true]::before{width:20px;background:#C2255C;opacity:1}
+.dots i{position:absolute;left:0;top:10px;height:8px;border-radius:8px;background:#C2255C;pointer-events:none}
 </style>
 </head>
 <body>
@@ -456,18 +456,25 @@ function countdown(s){
     const next=list.map((e,i)=>[e.days,i]).filter(([d])=>d!==null&&d>=0).sort((a,b)=>a[0]-b[0])[0];
     slide=next?next[1]:0;
   }
-  const dots=list.map((e,i)=>h("button",{"aria-label":e.name+" anzeigen","aria-pressed":String(i===slide),onclick:()=>track.scrollTo({left:i*track.clientWidth,behavior:"smooth"})}));
+  const step=()=>track.clientWidth+12; // Kartenbreite plus Abstand
+  const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dots=list.map((e,i)=>h("button",{"aria-label":e.name+" anzeigen","aria-pressed":String(i===slide),onclick:()=>track.scrollTo({left:i*step(),behavior:calm?"auto":"smooth"})}));
+  const pill=h("i",{"aria-hidden":"true"});
+  // Der Balken folgt dem Finger und dehnt sich auf halbem Weg
+  const place=p=>{const w=20+(calm?0:22*Math.sin(Math.PI*p));pill.style.width=w+"px";pill.style.transform="translateX("+(16+32*p-w/2)+"px)"};
+  place(slide);
   const track=h("div",{class:"slides",onscroll:()=>{
     if(!track.clientWidth)return;
-    slide=Math.round(track.scrollLeft/track.clientWidth);dots.forEach((d,i)=>d.setAttribute("aria-pressed",String(i===slide)));
+    const p=Math.min(list.length-1,Math.max(0,track.scrollLeft/step()));place(p);
+    slide=Math.round(p);dots.forEach((d,i)=>d.setAttribute("aria-pressed",String(i===slide)));
   }},list.map(e=>{
     const when=e.date?day(e.date)+(e.time?" um "+e.time+" Uhr":""):"Datum und Uhrzeit eintragen";
     return h("button",{class:"hero",onclick:()=>edit("settings",s)},rings(),h("strong",null,e.name),
       e.days>0?[h("span",{class:"num"},String(e.days)),h("p",null,(e.days===1?"Tag":"Tage")+" bis dahin, am "+when)]
       :[h("span",{class:"num text"},e.days===null?e.ask:e.days===0?"Heute ist es so weit!":e.past),h("p",null,when)]);
   }));
-  requestAnimationFrame(()=>{track.scrollLeft=slide*track.clientWidth});
-  return h("div",null,track,h("div",{class:"dots"},dots));
+  requestAnimationFrame(()=>{track.scrollLeft=slide*step()});
+  return h("div",null,track,h("div",{class:"dots"},dots,pill));
 }
 const VIEWS={
  start(){
