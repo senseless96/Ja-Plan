@@ -140,6 +140,14 @@ body.view .fab,body.view .tick,body.view .sheetbar .primary,body.view .sheetbar 
 body.view .addphoto,body.view .sheet .bad{display:none}
 .iban{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;user-select:all;overflow-wrap:anywhere}
 body.view .surface .head .link{display:none}
+.slides{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:28px}
+.slides::-webkit-scrollbar{display:none}
+.slides .hero{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:190px;text-align:left}
+.slides .hero strong,.slides .hero .num,.slides .hero p{position:relative;z-index:1}
+.dots{display:flex;justify-content:center}
+.dots button{width:32px;height:28px;background:none;border:0;padding:0;display:grid;place-items:center}
+.dots button::before{content:"";width:8px;height:8px;border-radius:8px;background:currentColor;opacity:.25}
+.dots button[aria-pressed=true]::before{width:20px;background:#C2255C;opacity:1}
 </style>
 </head>
 <body>
@@ -187,7 +195,7 @@ const FIELDS={
  rules:[["a","Nicht an denselben Tisch: Person 1","guest"],["b","Person 2","guest"]],
  timeline:[["time","Uhrzeit","time"],["name","Programmpunkt"],["owner","Wer kümmert sich"]],
  ideas:[["name","Idee zum Abstimmen (Ort, Song, Deko …)"]],
- settings:[["date","Hochzeitstermin","date"],["budget","Gesamtbudget (€)","number"],["food","Essen pro Person (€)","number"],["drinks","Getränkepauschale pro Person (€)","number"]]
+ settings:[["civilDate","Standesamt: Datum","date"],["civilTime","Standesamt: Uhrzeit","time"],["date","Freie Trauung & Feier: Datum","date"],["time","Freie Trauung & Feier: Uhrzeit","time"],["budget","Gesamtbudget (€)","number"],["food","Essen pro Person (€)","number"],["drinks","Getränkepauschale pro Person (€)","number"]]
 };
 const TITLE={locations:"Location",guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
 const MORE=["food","greet","gift","thanked","by"];
@@ -438,16 +446,36 @@ async function clearSamples(){for(const c of COLLS)for(const o of data[c].filter
 
 /* ---------- Ansichten ---------- */
 function rings(){const t=document.createElement("template");t.innerHTML='<svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="60" cy="55" r="44"/><circle cx="106" cy="55" r="44"/></svg>';return t.content.firstChild}
+let slide=null; // gemerkte Seite der Countdown-Karte
+function countdown(s){
+  const list=[{name:"Standesamt",date:s.civilDate,time:s.civilTime,ask:"Wann geht ihr zum Standesamt?",past:"Schon verheiratet!"},
+    {name:"Freie Trauung & Feier",date:s.date,time:s.time,ask:"Wann wird gefeiert?",past:"Was für ein Fest!"}];
+  const today=new Date().setHours(0,0,0,0);
+  for(const e of list)e.days=e.date?Math.round((new Date(e.date+"T00:00")-today)/864e5):null;
+  if(slide===null){ // zuerst der Termin, der als nächstes ansteht
+    const next=list.map((e,i)=>[e.days,i]).filter(([d])=>d!==null&&d>=0).sort((a,b)=>a[0]-b[0])[0];
+    slide=next?next[1]:0;
+  }
+  const dots=list.map((e,i)=>h("button",{"aria-label":e.name+" anzeigen","aria-pressed":String(i===slide),onclick:()=>track.scrollTo({left:i*track.clientWidth,behavior:"smooth"})}));
+  const track=h("div",{class:"slides",onscroll:()=>{
+    if(!track.clientWidth)return;
+    slide=Math.round(track.scrollLeft/track.clientWidth);dots.forEach((d,i)=>d.setAttribute("aria-pressed",String(i===slide)));
+  }},list.map(e=>{
+    const when=e.date?day(e.date)+(e.time?" um "+e.time+" Uhr":""):"Datum und Uhrzeit eintragen";
+    return h("button",{class:"hero",onclick:()=>edit("settings",s)},rings(),h("strong",null,e.name),
+      e.days>0?[h("span",{class:"num"},String(e.days)),h("p",null,(e.days===1?"Tag":"Tage")+" bis dahin, am "+when)]
+      :[h("span",{class:"num text"},e.days===null?e.ask:e.days===0?"Heute ist es so weit!":e.past),h("p",null,when)]);
+  }));
+  requestAnimationFrame(()=>{track.scrollLeft=slide*track.clientWidth});
+  return h("div",null,track,h("div",{class:"dots"},dots));
+}
 const VIEWS={
  start(){
   const s=settings(),m=money(),open=data.tasks.filter(t=>!t.done).sort(byDue);
-  const days=s.date?Math.ceil((new Date(s.date+"T12:00")-Date.now())/864e5):null;
   const hasSample=COLLS.some(c=>data[c].some(x=>x.sample));
   const yes=count(data.guests.filter(g=>g.rsvp==="ja")),all=count(data.guests);
   return [
-   h("button",{class:"hero",onclick:()=>edit("settings",s)},rings(),
-     days>0?[h("span",{class:"num"},String(days)),h("p",null,(days===1?"Tag":"Tage")+" bis zum Ja, am "+day(s.date))]
-     :[h("span",{class:"num text"},days==null?"Wann sagt ihr Ja?":days===0?"Heute ist euer Tag!":"Verheiratet!"),h("p",null,days==null?"Termin und Budget eintragen":day(s.date))]),
+   countdown(s),
    h("div",{class:"duo"},
      h("button",{class:"surface",onclick:()=>go("guests")},h("span",{class:"num"},String(all)),h("small",null,yes?"Gäste, "+yes+" zugesagt":"Gäste auf der Liste")),
      h("button",{class:"surface",onclick:()=>go("plan","plan","budget")},h("span",{class:"num"+(m.budget&&m.planned>m.budget?" bad":"")},m.budget?eur(m.budget-m.planned):eur(m.planned)),h("small",null,m.budget?"vom Budget frei":"verplant"))),
