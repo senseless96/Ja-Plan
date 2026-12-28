@@ -150,6 +150,8 @@ body.view .surface .head .link{display:none}
 .dots i{position:absolute;left:0;top:10px;height:8px;border-radius:8px;background:#C2255C;pointer-events:none}
 body.view .choose{display:none}
 .sheet .line{cursor:pointer}
+.surface.list.family{border:2px solid #C2255C;overflow:hidden;flex:none}
+.familyhead{display:flex;justify-content:space-between;gap:10px;background:#C2255C;color:#fff;font-size:13px;font-weight:600;padding:7px 14px}
 </style>
 </head>
 <body>
@@ -563,18 +565,29 @@ const VIEWS={
   const list=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
   const fill=()=>{list.textContent="";const q=filter.toLowerCase(),order=Object.keys(REL);
    const relOf=g=>REL[g.rel]?g.rel:"sonst";
-   const shown=data.guests.filter(g=>(!q||g.name.toLowerCase().includes(q))&&(!prio||g.prio===prio)&&(author===null||(g.by||"")===author))
-     .sort((a,b)=>order.indexOf(relOf(a))-order.indexOf(relOf(b))||a.prio.localeCompare(b.prio)||byName(a,b));
+   const rank=(a,b)=>a.prio.localeCompare(b.prio)||order.indexOf(relOf(a))-order.indexOf(relOf(b))||byName(a,b);
+   // Gruppen bleiben zusammen und stehen beim Mitglied mit der höchsten Gewichtung
+   const groups=new Map();
+   for(const g of data.guests){const k=g.group||g.id;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(g)}
+   const match=g=>(!q||g.name.toLowerCase().includes(q))&&(!prio||g.prio===prio)&&(author===null||(g.by||"")===author);
+   const blocks=[...groups.values()].filter(m=>m.some(match)).map(m=>m.sort(rank)).sort((a,b)=>rank(a[0],b[0]));
+   const row=(g,rel)=>item("guests",g,g.name,[relOf(g)===rel?"":REL[relOf(g)][0],...extras(g),g.civil?"Standesamt":"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
    for(const rel of order){
-    const part=shown.filter(g=>relOf(g)===rel);if(!part.length)continue;
-    const [title,color]=REL[rel];
-    list.append(h("h2",{class:"category"},h("i",{style:"background:"+color}),title,h("small",null,count(part)+(count(part)===1?" Person":" Personen"))),
-     surface(part.map(g=>{
-      const mates=data.guests.filter(x=>x.id!==g.id&&x.group===g.group).sort(byName).map(x=>x.name);
-      return item("guests",g,g.name,[mates.length?"mit "+mates.join(", "):"",...extras(g),g.civil?"Standesamt":"",g.rsvp==="ja"?"zugesagt":g.rsvp==="nein"?"abgesagt":""].filter(Boolean).join(" · "),g.prio,avatar(g));
-     })));
+    const part=blocks.filter(m=>relOf(m[0])===rel);if(!part.length)continue;
+    const [title,color]=REL[rel],people=count(part.flat());
+    list.append(h("h2",{class:"category"},h("i",{style:"background:"+color}),title,h("small",null,persons(people))));
+    let singles=[];
+    const flush=()=>{if(singles.length)list.append(surface(singles));singles=[]};
+    for(const m of part){
+     if(m.length===1){singles.push(row(m[0],rel));continue}
+     flush();
+     list.append(h("div",{class:"surface list family",role:"group","aria-label":"Gehören zusammen: "+m.map(g=>g.name).join(", ")},
+       h("div",{class:"familyhead"},h("span",null,"Gehören zusammen"),h("span",null,persons(count(m)))),m.map(g=>row(g,rel))));
+    }
+    flush();
    }
-   if((author!==null||prio)&&shown.length)list.prepend(h("p",{class:"hint"},count(shown)+(count(shown)===1?" Person":" Personen")+" in dieser Auswahl, inklusive Anhang und Kinder"));
+   const found=count(blocks.flat());
+   if((author!==null||prio)&&blocks.length)list.prepend(h("p",{class:"hint"},persons(found)+" in dieser Auswahl, mit Anhang, Kindern und ganzen Gruppen"));
    if(!list.childElementCount)list.append(empty(data.guests.length?"Niemand passt zu dieser Suche.":"Wer fällt euch als Erstes ein?"));
   };
   fill();
