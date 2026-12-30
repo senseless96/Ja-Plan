@@ -428,7 +428,7 @@ function placeCard(l){
     stars(l),
     l.address&&h("a",{class:"address",href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(l.address),target:"_blank",rel:"noopener noreferrer"},l.address),
     h("div",{class:"wrap"},l.status&&l.status!=="offen"&&h("span",{class:"pill"},{besichtigt:"Besichtigt",gebucht:"Gebucht",raus:"Raus"}[l.status]),l.visit&&h("span",{class:"pill"},"Besichtigung "+day(l.visit)),l.capacity?h("span",{class:"pill"+(small?" hot":"")},(small?"Zu klein: ":"Bis ")+l.capacity+" Personen"):null),
-    hasPrice(l)?h("small",null,"Geschätzt "+eur(estimate(l))+" bei "+(persons-kidsComing())+" Erwachsenen, "+smallComing()+" Kindern 0–6 und "+(kidsComing()-smallComing())+" Kindern 6–14"):null,
+    hasPrice(l)?h("small",null,"Geschätzt "+eur(estimate(l))+" bei "+(persons-kidsComing())+" Erwachsenen und "+kidsComing()+(kidsComing()===1?" Kind":" Kindern")+(kidsComing()?" ("+smallComing()+"× 0–6, "+(kidsComing()-smallComing())+"× 6–14)":"")):null,
     h("label",{class:"asked"},h("input",{type:"checkbox",class:"tick",checked:!!l.asked,onchange:async e=>{if(await save("locations",{...l,asked:e.target.checked?"1":""}))flash("Gespeichert")}}),"Angebot angefragt"),
     (l.pro||l.contra)&&h("div",{class:"procons"},col("Pro",l.pro,"pro"),col("Contra",l.contra,"contra")),
     wishDates(l).length?h("div",{class:"wrap"},wishDates(l).map(w=>h("span",{class:"pill "+w.state},day(w.date)+(w.state?": "+w.state:"")))):null,
