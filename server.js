@@ -96,6 +96,7 @@ function clean(coll, item) {
   if (coll === 'guests') {
     if (typeof out.name !== 'string' || !out.name.trim()) return null;
     for (const k of ['plus', 'kids']) out[k] = Number.isInteger(out[k]) ? Math.min(15, Math.max(0, out[k])) : 0;
+    out.kidsSmall = Number.isInteger(out.kidsSmall) ? Math.min(out.kids, Math.max(0, out.kidsSmall)) : 0;
     if (!['A', 'B', 'C'].includes(out.prio)) out.prio = 'C';
     if (!out.group) out.group = crypto.randomUUID();
     if (!Number.isFinite(out.at)) out.at = Date.now();
