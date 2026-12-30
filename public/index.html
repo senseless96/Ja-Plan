@@ -153,6 +153,7 @@ body.view .choose{display:none}
 .surface.list.family{border:1.5px solid #EDB9CB;overflow:hidden;flex:none}
 .familyhead{display:flex;justify-content:space-between;gap:10px;background:#FBE9EF;color:#173D33;font-size:13px;font-weight:600;padding:7px 14px}
 @media (prefers-color-scheme:dark){.surface.list.family{border-color:#5A3644}.familyhead{background:#3A222C;color:#F6DCE5}}
+.pdfchip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -192,7 +193,7 @@ function toast(t){error=t;render();scrollTo(0,0)}
 /* ---------- Formular-Dialog ---------- */
 const CATS=["Location","Catering","Fotografie","Musik","Floristik","Haare","Make-Up","Nägel","Sonstiges"];
 const FIELDS={
- locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["food","Essen pro Person (€)","number"],["drinks","Getränkepauschale Erwachsene (€)","number"],["drinksChild","Getränkepauschale Kinder (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"],["d1","Wunschtermin 1","date"],["s1","Termin 1 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d2","Wunschtermin 2","date"],["s2","Termin 2 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d3","Wunschtermin 3","date"],["s3","Termin 3 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],],
+ locations:[["url","Link zur Webseite","url"],["name","Name"],["address","Adresse"],["asked","Angebot angefragt",[["","Noch nicht"],["1","Angefragt"]]],["offer","Link zum Angebot","url"],["status","Stand",[["offen","Auf der Liste"],["besichtigt","Besichtigt"],["gebucht","Gebucht"],["raus","Raus"]]],["pro","Pro","area"],["contra","Contra","area"],["capacity","Plätze maximal","number"],["rent","Miete (€)","number"],["food","Essenspauschale Erwachsene (€)","number"],["foodChild","Essenspauschale Kinder (€)","number"],["drinks","Getränkepauschale Erwachsene (€)","number"],["drinksChild","Getränkepauschale Kinder (€)","number"],["visit","Besichtigung am","date"],["phone","Telefon"],["email","E-Mail"],["d1","Wunschtermin 1","date"],["s1","Termin 1 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d2","Wunschtermin 2","date"],["s2","Termin 2 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],["d3","Wunschtermin 3","date"],["s3","Termin 3 ist",[["","Noch offen"],["frei","Frei"],["belegt","Belegt"]]],],
  guests:[["name","Name"],["rel","Beziehung",Object.entries(REL).map(([k,v])=>[k,v[0]])],["prio","Priorität",[["A","A: muss dabei sein"],["B","B: sehr gern"],["C","C: wenn Platz ist"]]],["plus","Anhang (Erwachsene)","number"],["kids","Kinder","number"],["group","Gehört zusammen mit","group"],["rsvp","Zusage",Object.entries(RSVP)],["food","Essen und Allergien"],["greet","Persönliche Begrüßung","area"],["gift","Geschenk"],["by","Eingetragen von","author"],["thanked","Dankeskarte",[["","noch offen"],["1","verschickt"]]]],
  tasks:[["name","Aufgabe"],["due","Fällig am","date"],["owner","Wer",[["beide","Beide"],["braut","Braut"],["braeutigam","Bräutigam"]]]],
  costs:[["name","Posten"],["amount","Geplant (€)","number"],["paid","Schon bezahlt (€)","number"]],
@@ -201,7 +202,7 @@ const FIELDS={
  rules:[["a","Nicht an denselben Tisch: Person 1","guest"],["b","Person 2","guest"]],
  timeline:[["time","Uhrzeit","time"],["name","Programmpunkt"],["owner","Wer kümmert sich"]],
  ideas:[["name","Idee zum Abstimmen (Ort, Song, Deko …)"]],
- settings:[["civilDate","Standesamt: Datum","date"],["civilTime","Standesamt: Uhrzeit","time"],["date","Freie Trauung & Feier: Datum","date"],["time","Freie Trauung & Feier: Uhrzeit","time"],["budget","Gesamtbudget (€)","number"],["food","Essen pro Person (€)","number"],["drinks","Getränkepauschale pro Person (€)","number"]]
+ settings:[["civilDate","Standesamt: Datum","date"],["civilTime","Standesamt: Uhrzeit","time"],["date","Freie Trauung & Feier: Datum","date"],["time","Freie Trauung & Feier: Uhrzeit","time"],["budget","Gesamtbudget (€)","number"],["food","Essenspauschale Erwachsene (€)","number"],["foodChild","Essenspauschale Kinder (€)","number"],["drinks","Getränkepauschale pro Person (€)","number"]]
 };
 const TITLE={locations:"Location",guests:"Gast",tasks:"Aufgabe",costs:"Kostenposten",vendors:"Dienstleister",tables:"Tisch",rules:"Sitzregel",timeline:"Programmpunkt",ideas:"Idee",settings:"Eckdaten"};
 const MORE=["food","greet","gift","thanked","by"];
@@ -264,6 +265,7 @@ function edit(coll,obj={},draft){
     if(val!=null&&val!=="")c.value=val;
     inputs[k]=c;(coll==="guests"&&MORE.includes(k)||coll==="locations"&&/^[ds][123]$/.test(k)?more:form).append(c.box);
   }
+  if(inputs.foodChild)inputs.foodChild.box.after(h("p",{class:"hint"},"Ohne eigenen Kinderpreis gilt für Kinder der für Erwachsene."));
   if(coll==="vendors"){
     // Frühere Kategorien (z. B. Kleidung) bleiben als eigener Text erhalten
     if(!draft&&obj.cat&&!CATS.includes(obj.cat)){inputs.cat.value="Sonstiges";inputs.catOther.value=obj.cat}
@@ -289,7 +291,7 @@ function edit(coll,obj={},draft){
     inputs.url.box.after(h("button",{type:"button",class:"btn",onclick:run},"Daten von der Seite holen"),msg);
     inputs.url.box.onchange=()=>{if(!inputs.name.value)run()};
   }
-  const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);if(coll==="locations"&&photoStore)for(const id of photosOf(obj))photoStore.remove(id).catch(()=>{});flash("Gelöscht")}},"Löschen");
+  const del=!isNew&&coll!=="settings"&&h("button",{type:"button",class:"btn bad",onclick:async e=>{if(e.target.textContent==="Löschen"){e.target.textContent="Wirklich löschen?";return}close();await remove(coll,obj.id);if(coll==="locations"&&photoStore){for(const id of photosOf(obj))photoStore.remove(id).catch(()=>{});for(const [id] of pdfsOf(obj))photoStore.remove(id,"files").catch(()=>{})}flash("Gelöscht")}},"Löschen");
   form.append(h("div",{class:"sheetbar"},del,h("button",{type:"button",class:"btn",onclick:close},"Abbrechen"),h("button",{class:"btn primary grow"},"Speichern")));
   form.onsubmit=async e=>{
     e.preventDefault();
@@ -333,9 +335,10 @@ const webLink=u=>{const t=String(u||"").trim();if(!t)return "";const full=/^http
 const foodPrice=o=>o.food??o.perHead??0;
 const kidsComing=()=>coming().reduce((a,g)=>a+(g.kids||0),0);
 const drinkPrice=l=>l.drinks||l.flatAdult||0;
+const foodChild=l=>l.foodChild||foodPrice(l);
 const drinkChild=l=>l.drinksChild||l.flatChild||drinkPrice(l);
-const estimate=l=>(l.rent||0)+foodPrice(l)*count(coming())+drinkPrice(l)*(count(coming())-kidsComing())+drinkChild(l)*kidsComing();
-const hasPrice=l=>!!(l.rent||foodPrice(l)||drinkPrice(l)||drinkChild(l));
+const estimate=l=>(l.rent||0)+foodPrice(l)*(count(coming())-kidsComing())+foodChild(l)*kidsComing()+drinkPrice(l)*(count(coming())-kidsComing())+drinkChild(l)*kidsComing();
+const hasPrice=l=>!!(l.rent||foodPrice(l)||foodChild(l)||drinkPrice(l)||drinkChild(l));
 /* ---------- Sterne, Fotos, Fragen, Vergleich ---------- */
 const QUESTIONS=["Bis wann darf gefeiert werden?","Eigene Getränke oder eigener Caterer möglich?","Was ist der Plan B bei Regen?","Gibt es Übernachtungsmöglichkeiten?","Sind Parkplätze und Anfahrt geklärt?","Ist eine Trauung vor Ort möglich?","Was kostet die Endreinigung oder sonst extra?","Bis wann kann man stornieren?"];
 let photoStore=null;
@@ -374,11 +377,35 @@ function showPhoto(l,id){
     close();if(await save("locations",{...latest(l),photos:photosOf(latest(l)).filter(x=>x!==id).join(",")})){try{await photoStore.remove(id)}catch{}flash("Gelöscht")}
   }},"Foto löschen"));
 }
+const pdfsOf=l=>{try{return JSON.parse(l.pdfs||"[]")}catch{return []}};
+async function addPdf(l,input){
+  const file=input.files[0];input.value="";if(!file)return;
+  if(pdfsOf(latest(l)).length>=5){flash("Höchstens 5 PDFs pro Location");return}
+  if(await file.slice(0,5).text()!=="%PDF-"){flash("Bitte eine PDF-Datei wählen");return}
+  if(file.size>15e6){flash("Die PDF ist größer als 15 MB");return}
+  flash("PDF wird hochgeladen …");
+  try{
+    const id=await photoStore.uploadPdf(new Blob([file],{type:"application/pdf"}));
+    const now=latest(l),pdfs=JSON.stringify([...pdfsOf(now),[id,file.name.slice(0,60)]]);
+    if(await save("locations",{...now,pdfs,asked:"1"}))flash("PDF gespeichert");
+  }catch{flash("Die PDF ließ sich nicht hochladen")}
+}
+function showPdf(l,id,name){
+  const app=window.JaPlanApp;
+  const open=app?h("button",{class:"btn primary",onclick:()=>app.openPdf?app.openPdf(id,name):hint.textContent="Zum Öffnen braucht ihr die neue Version der Android-App."},"Öffnen")
+    :h("a",{class:"btn primary",style:"text-align:center;text-decoration:none",href:photoStore.pdfUrl(id),target:"_blank",rel:"noopener"},"Öffnen");
+  const hint=h("p",{class:"hint",role:"status"});
+  sheet(name,open,hint,h("button",{class:"btn bad",onclick:async e=>{
+    if(e.target.textContent==="PDF löschen"){e.target.textContent="Wirklich löschen?";return}
+    close();const now=latest(l);
+    if(await save("locations",{...now,pdfs:JSON.stringify(pdfsOf(now).filter(p=>p[0]!==id))})){try{await photoStore.remove(id,"files")}catch{}flash("Gelöscht")}
+  }},"PDF löschen"));
+}
 function compare(){
   const list=[...data.locations].sort((a,b)=>(b.stars||0)-(a.stars||0)),table=h("div",{class:"compare"});
   const pick=i=>h("select",{"aria-label":"Location "+(i+1),onchange:()=>fill()},list.map(l=>h("option",{value:l.id},l.name)));
   const a=pick(0),b=pick(1);b.value=list[1].id;
-  const ROWS=[["Bewertung",l=>l.stars?"★".repeat(l.stars):""],["Angebot",l=>l.asked?"Angefragt":"Noch nicht"],["Plätze",l=>l.capacity||""],["Miete",l=>l.rent?eur(l.rent):""],["Essen pro Person",l=>foodPrice(l)?eur(foodPrice(l)):""],["Getränke Erwachsene",l=>drinkPrice(l)?eur(drinkPrice(l)):""],["Getränke Kinder",l=>drinkChild(l)?eur(drinkChild(l)):""],["Geschätzt gesamt",l=>hasPrice(l)?eur(estimate(l)):""],["Wunschtermine",l=>wishDates(l).map(w=>day(w.date)+(w.state?" "+w.state:"")).join("\n")],...QUESTIONS.map((q,i)=>[q,l=>l["q"+i]||""]),["Pro",l=>l.pro||""],["Contra",l=>l.contra||""]];
+  const ROWS=[["Bewertung",l=>l.stars?"★".repeat(l.stars):""],["Angebot",l=>l.asked?"Angefragt":"Noch nicht"],["Plätze",l=>l.capacity||""],["Miete",l=>l.rent?eur(l.rent):""],["Essen Erwachsene",l=>foodPrice(l)?eur(foodPrice(l)):""],["Essen Kinder",l=>foodChild(l)?eur(foodChild(l)):""],["Getränke Erwachsene",l=>drinkPrice(l)?eur(drinkPrice(l)):""],["Getränke Kinder",l=>drinkChild(l)?eur(drinkChild(l)):""],["Geschätzt gesamt",l=>hasPrice(l)?eur(estimate(l)):""],["Wunschtermine",l=>wishDates(l).map(w=>day(w.date)+(w.state?" "+w.state:"")).join("\n")],...QUESTIONS.map((q,i)=>[q,l=>l["q"+i]||""]),["Pro",l=>l.pro||""],["Contra",l=>l.contra||""]];
   const fill=()=>{const two=[a,b].map(s=>list.find(l=>l.id===s.value));table.textContent="";
     for(const [t,f] of ROWS){const v=two.map(f);if(v.every(x=>!x))continue;table.append(h("b",null,t),...v.map(x=>h("span",null,String(x||"–"))))}};
   fill();sheet("Vergleichen",h("div",{class:"compare"},a,b),table);
@@ -397,7 +424,8 @@ function placeCard(l){
     (l.pro||l.contra)&&h("div",{class:"procons"},col("Pro",l.pro,"pro"),col("Contra",l.contra,"contra")),
     wishDates(l).length?h("div",{class:"wrap"},wishDates(l).map(w=>h("span",{class:"pill "+w.state},day(w.date)+(w.state?": "+w.state:"")))):null,
     photosOf(l).length&&photoStore?h("div",{class:"photos"},photosOf(l).map(id=>h("button",{"aria-label":"Foto ansehen",onclick:()=>showPhoto(l,id)},h("img",{src:photoStore.url(id),alt:"",loading:"lazy"})))):null,
-    h("div",{class:"wrap"},h("button",{class:"chip",onclick:()=>questions(l)},"Fragen "+answered(l)+"/"+QUESTIONS.length),photoStore&&h("label",{class:"chip linkchip addphoto"},"+ Foto",h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>addPhoto(l,e.target)}))),
+    pdfsOf(l).length&&photoStore?h("div",{class:"wrap"},pdfsOf(l).map(([id,name])=>h("button",{class:"chip pdfchip",onclick:()=>showPdf(l,id,name)},"PDF: "+name))):null,
+    h("div",{class:"wrap"},h("button",{class:"chip",onclick:()=>questions(l)},"Fragen "+answered(l)+"/"+QUESTIONS.length),photoStore&&h("label",{class:"chip linkchip addphoto"},"+ Foto",h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>addPhoto(l,e.target)})),photoStore&&h("label",{class:"chip linkchip addphoto"},"+ Angebot (PDF)",h("input",{type:"file",accept:"application/pdf",hidden:true,onchange:e=>addPdf(l,e.target)}))),
     h("div",{class:"wrap"},link(webLink(l.offer),"Angebot öffnen"),link(webLink(l.url),"Webseite"),l.phone&&link("tel:"+l.phone.replace(/[^\d+]/g,""),"Anrufen"),l.email&&link("mailto:"+encodeURIComponent(l.email).replace("%40","@"),"E-Mail")));
 }
 /* ---------- Hochzeitskonto ---------- */
@@ -434,7 +462,7 @@ function money(){
   const s=settings(),booked=data.vendors.filter(v=>v.status==="gebucht");
   // Hat die gebuchte Location eigene Preise, zählen die Eckdaten nicht zusätzlich
   const covered=data.locations.some(l=>l.status==="gebucht"&&(foodPrice(l)||drinkPrice(l)||drinkChild(l)));
-  const food=covered?0:foodPrice(s)*count(coming()),drinks=covered?0:(s.drinks||0)*count(coming()),catering=food+drinks;
+  const food=covered?0:foodPrice(s)*(count(coming())-kidsComing())+foodChild(s)*kidsComing(),drinks=covered?0:(s.drinks||0)*count(coming()),catering=food+drinks;
   const sum=(l,k)=>l.reduce((a,x)=>a+(x[k]||0),0);
   return {budget:s.budget||0,catering,food,drinks,covered,planned:catering+data.locations.filter(l=>l.status==="gebucht").reduce((a,l)=>a+estimate(l),0)+sum(booked,"amount")+sum(data.costs,"amount"),paid:sum(booked,"paid")+sum(data.costs,"paid"),booked};
 }
@@ -620,7 +648,7 @@ const VIEWS={
     bankCard(),
     head("Posten"),
     surface(
-     !m.covered&&[["Essen",foodPrice(settings()),m.food],["Getränke",settings().drinks||0,m.drinks]].map(([t,price,total])=>h("button",{class:"line",onclick:()=>edit("settings",settings())},h("span",{class:"grow"},t,h("small",null,count(coming())+" Personen × "+eur(price))),h("span",{class:"pill"},eur(total)))),
+     !m.covered&&[["Essen",foodPrice(settings()),m.food],["Getränke",settings().drinks||0,m.drinks]].map(([t,price,total])=>h("button",{class:"line",onclick:()=>edit("settings",settings())},h("span",{class:"grow"},t,h("small",null,t==="Essen"&&settings().foodChild&&kidsComing()?(count(coming())-kidsComing())+" Erwachsene × "+eur(price)+", "+kidsComing()+" Kinder × "+eur(settings().foodChild):count(coming())+" Personen × "+eur(price))),h("span",{class:"pill"},eur(total)))),
      data.locations.filter(l=>l.status==="gebucht").map(l=>item("locations",l,l.name,"gebuchte Location, geschätzt",eur(estimate(l)))),
      m.booked.map(v=>item("vendors",v,v.name,"gebucht, bezahlt "+eur(v.paid),eur(v.amount))),
      data.costs.map(c=>item("costs",c,c.name,"bezahlt "+eur(c.paid),eur(c.amount)))));
@@ -735,8 +763,10 @@ async function load(){
 }
 photoStore={
   upload:async blob=>{const r=await fetch("/api/photos",{method:"POST",headers:{"X-Ja-Plan":"1","Content-Type":"image/jpeg"},body:blob});if(!r.ok)throw new Error(r.status);return (await r.json()).id},
+  uploadPdf:async blob=>{const r=await fetch("/api/files",{method:"POST",headers:{"X-Ja-Plan":"1","Content-Type":"application/pdf"},body:blob});if(!r.ok)throw new Error(r.status);return (await r.json()).id},
   url:id=>"/photos/"+encodeURIComponent(id),
-  remove:id=>api("/api/photos/"+encodeURIComponent(id),"DELETE")
+  pdfUrl:id=>"/files/"+encodeURIComponent(id),
+  remove:(id,kind="photos")=>api("/api/"+kind+"/"+encodeURIComponent(id),"DELETE")
 };
 window.fetchInfo=url=>api("/api/preview","POST",{url});
 db={doc:path=>({

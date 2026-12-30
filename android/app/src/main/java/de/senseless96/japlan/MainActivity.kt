@@ -18,6 +18,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.Toast
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -103,12 +106,47 @@ class MainActivity : Activity() {
         fun changeServer() = runOnUiThread { askServer(null) }
 
         @JavascriptInterface
+        fun openPdf(id: String, name: String) = runOnUiThread { showPdf(id, name) }
+
+        @JavascriptInterface
         fun saveBackup(json: String) = runOnUiThread {
             backup = json
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/json").putExtra(Intent.EXTRA_TITLE, "ja-plan-sicherung.json")
             startActivityForResult(intent, SAVE)
         }
+    }
+
+    // PDF mit der Anmeldung der App laden und an die PDF-App des Handys übergeben
+    private fun showPdf(id: String, name: String) {
+        val page = Uri.parse(web.url ?: return)
+        if (!PdfProvider.ID.matches(id) || !page.host.equals(Uri.parse(server).host, ignoreCase = true)) return
+        val url = "${page.scheme}://${page.encodedAuthority}/files/$id"
+        val cookie = CookieManager.getInstance().getCookie(url)
+        val target = File(File(cacheDir, "pdf").apply { mkdirs() }, "$id.pdf")
+        Toast.makeText(this, "PDF wird geladen …", Toast.LENGTH_SHORT).show()
+        Thread {
+            val ok = runCatching {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 30_000
+                if (cookie != null) connection.setRequestProperty("Cookie", cookie)
+                check(connection.responseCode == 200)
+                connection.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+            }.isSuccess
+            runOnUiThread {
+                if (!ok) {
+                    Toast.makeText(this, "Die PDF ließ sich nicht laden", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val file = Uri.Builder().scheme("content").authority("$packageName.pdf").appendPath(id).appendPath(name).build()
+                val view = Intent(Intent.ACTION_VIEW).setDataAndType(file, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try { startActivity(view) } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this, "Auf dem Handy ist keine PDF-App installiert", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     @Deprecated("Deprecated in Java")

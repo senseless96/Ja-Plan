@@ -212,7 +212,37 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': 'private, max-age=86400' });
     }
 
+    const offer = url.pathname.match(/^\/files\/([a-f0-9-]{36})$/);
+    if (req.method === 'GET' && offer) {
+      const file = path.join(DATA, 'files', `${offer[1]}.pdf`);
+      if (!fs.existsSync(file)) return send(res, 404, 'Nicht gefunden');
+      return send(res, 200, fs.readFileSync(file), 'application/pdf', { 'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'inline' });
+    }
+
     if (req.method !== 'GET' && me.role === 'view') return send(res, 403, 'Nur Lesezugriff');
+
+    // Angebote als PDF
+    const files = path.join(DATA, 'files');
+    const pdf = url.pathname.match(/^\/(?:api\/)?files\/([a-f0-9-]{36})$/);
+    if (req.method === 'POST' && url.pathname === '/api/files') {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > 15_000_000) return send(res, 413, 'PDF zu groß');
+        chunks.push(c);
+      }
+      const body = Buffer.concat(chunks);
+      if (body.subarray(0, 5).toString() !== '%PDF-') return send(res, 400, 'Nur PDF-Dateien');
+      const id = crypto.randomUUID();
+      fs.mkdirSync(files, { recursive: true });
+      fs.writeFileSync(path.join(files, `${id}.pdf`), body);
+      return json(200, { id });
+    }
+    if (pdf && req.method === 'DELETE') {
+      fs.rmSync(path.join(files, `${pdf[1]}.pdf`), { force: true });
+      return send(res, 204);
+    }
 
     const photos = path.join(DATA, 'photos');
     const photo = url.pathname.match(/^\/(?:api\/)?photos\/([a-f0-9-]{36})$/);
